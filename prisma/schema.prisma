@@ -1,0 +1,624 @@
+// City Reach — free member app
+// Relational schema (PostgreSQL). All changes go through migrations in prisma/migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum OpportunityType {
+  GROUP
+  PAGE
+}
+
+enum MembershipStatus {
+  NOT_JOINED
+  JOINED
+  REQUEST_PENDING
+  REQUEST_DECLINED
+  NOT_APPLICABLE
+  NOT_CHECKED
+}
+
+enum ApprovalStatus {
+  NO_APPROVAL
+  APPROVAL_REQUIRED
+  NOT_CHECKED
+  NOT_APPLICABLE
+}
+
+/// Yes / No / Unknown — unknown is the default so nothing is ever assumed.
+enum TriState {
+  YES
+  NO
+  UNKNOWN
+}
+
+enum RecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CampaignStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED_INTERNAL
+  READY_TO_POST
+  POSTED
+  PENDING_APPROVAL
+  REJECTED
+  SKIPPED
+  FAILED
+}
+
+enum PostingMethod {
+  MANUAL
+  META_API
+}
+
+enum QueueStatus {
+  OPEN
+  CLOSED
+}
+
+enum MemberLevel {
+  BEGINNER
+  PRO
+}
+
+enum EmailTokenKind {
+  VERIFY
+  RESET
+}
+
+enum BackupKind {
+  MANUAL
+  PRE_RESTORE
+  PRE_IMPORT
+}
+
+// ───────────────────────────── Auth ─────────────────────────────
+
+model User {
+  id              String       @id @default(cuid())
+  username        String       @unique
+  /// Stored lower-case.
+  email           String?      @unique
+  name            String?
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  level           MemberLevel  @default(BEGINNER)
+  isAdmin         Boolean      @default(false)
+  /// Agreed at sign-up to receive emails from City Reach.
+  emailConsent    Boolean      @default(false)
+  termsAcceptedAt DateTime?
+  disabledAt      DateTime?
+  upgradeRequestedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  lastLoginAt     DateTime?
+  sessions        Session[]
+  emailTokens     EmailToken[]
+}
+
+/// Single-use email links (verification, password reset). Only a hash of the token is stored.
+model EmailToken {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      EmailTokenKind
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([userId, kind])
+}
+
+model Session {
+  id         String   @id // sha256 of the cookie token; the raw token is never stored
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  ip         String?
+  userAgent  String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
+
+// ───────────────────────────── Geography ─────────────────────────────
+
+model Country {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  code          String        @unique
+  states        State[]
+  opportunities Opportunity[]
+}
+
+model State {
+  id            String        @id @default(cuid())
+  countryId     String
+  country       Country       @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  name          String
+  abbreviation  String?
+  createdAt     DateTime      @default(now())
+  counties      County[]
+  cities        City[]
+  opportunities Opportunity[]
+  campaigns     CampaignState[]
+
+  @@unique([countryId, name])
+  @@index([name])
+}
+
+model County {
+  id            String        @id @default(cuid())
+  stateId       String
+  state         State         @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  name          String
+  cities        City[]
+  opportunities Opportunity[]
+
+  @@unique([stateId, name])
+}
+
+model City {
+  id            String          @id @default(cuid())
+  stateId       String
+  state         State           @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  countyId      String?
+  county        County?         @relation(fields: [countyId], references: [id], onDelete: SetNull)
+  name          String
+  notes         String?
+  createdAt     DateTime        @default(now())
+  opportunities Opportunity[]
+  regions       RegionCity[]
+  campaigns     CampaignCity[]
+
+  @@unique([stateId, name])
+  @@index([name])
+}
+
+/// A named group of nearby cities (e.g. "Grayling area"). Cities are linked, never copied.
+model Region {
+  id          String       @id @default(cuid())
+  ownerId     String?
+  name        String
+  description String?
+  createdAt   DateTime     @default(now())
+  cities      RegionCity[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model RegionCity {
+  regionId String
+  cityId   String
+  region   Region @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  city     City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([regionId, cityId])
+}
+
+// ───────────────────────────── Opportunities ─────────────────────────────
+
+model Category {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  description   String?
+  opportunities Opportunity[]
+}
+
+model Opportunity {
+  id                   String           @id @default(cuid())
+  /// Owning member. NULL = an entry in the shared Master List (curated by admins).
+  ownerId              String?
+  /// For a member's copy of a Master List entry: the entry it was copied from.
+  sourceMasterId       String?
+  countryId            String
+  country              Country          @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  stateId              String
+  state                State            @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  countyId             String?
+  county               County?          @relation(fields: [countyId], references: [id], onDelete: SetNull)
+  cityId               String?
+  city                 City?            @relation(fields: [cityId], references: [id], onDelete: SetNull)
+
+  name                 String
+  url                  String
+  normalizedUrl        String
+  type                 OpportunityType
+  categoryId           String?
+  category             Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  memberCount          Int?
+
+  membershipStatus     MembershipStatus @default(NOT_CHECKED)
+  joinApproval         ApprovalStatus   @default(NOT_CHECKED)
+  postApproval         ApprovalStatus   @default(NOT_CHECKED)
+
+  businessPromotions   TriState         @default(UNKNOWN)
+  affiliatePromotions  TriState         @default(UNKNOWN)
+  externalLinks        TriState         @default(UNKNOWN)
+  imagePosts           TriState         @default(UNKNOWN)
+  videoPosts           TriState         @default(UNKNOWN)
+
+  /// Allowed posting weekdays, 0 = Sunday … 6 = Saturday. Empty = not recorded (no restriction assumed).
+  allowedPostingDays   Int[]            @default([])
+  /// Minimum days between posts from this account, as stated in the group rules. Null = not recorded.
+  minDaysBetweenPosts  Int?
+  postingFrequencyNote String?
+  groupRules           String?
+
+  lastVerifiedAt       DateTime?
+  lastPostedAt         DateTime?
+  nextEligibleAt       DateTime?
+  totalPosts           Int              @default(0)
+
+  /// Optional: Facebook Page ID for officially authorized Meta Graph API publishing (pages only).
+  metaPageId           String?
+
+  isFavorite           Boolean          @default(false)
+  status               RecordStatus     @default(ACTIVE)
+  notes                String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  campaigns            CampaignOpportunity[]
+  queueItems           PostingQueueItem[]
+  history              PostingHistory[]
+
+  @@unique([ownerId, normalizedUrl])
+  @@index([ownerId])
+  @@index([stateId])
+  @@index([cityId])
+  @@index([countyId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([type])
+  @@index([isFavorite])
+  @@index([joinApproval, postApproval])
+  @@index([membershipStatus])
+  @@index([nextEligibleAt])
+  @@index([name])
+}
+
+// ───────────────────────────── Brands, media, content ─────────────────────────────
+
+model Brand {
+  id             String         @id @default(cuid())
+  ownerId        String?
+  name           String
+  website        String?
+  description    String?
+  contactEmail   String?
+  phone          String?
+  primaryColor   String?
+  secondaryColor String?
+  defaultCta     String?
+  logoId         String?        @unique
+  logo           MediaAsset?    @relation("BrandLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  status         RecordStatus   @default(ACTIVE)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  media          MediaAsset[]   @relation("BrandMedia")
+  posts          Post[]
+  campaigns      Campaign[]
+  serviceAds     ServiceAd[]
+  history        PostingHistory[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+/// Images are stored in PostgreSQL so they persist on serverless hosts with ephemeral disks.
+model MediaAsset {
+  id         String        @id @default(cuid())
+  ownerId    String?
+  filename   String
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  data       Bytes
+  altText    String?
+  brandId    String?
+  brand      Brand?        @relation("BrandMedia", fields: [brandId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+  logoOf     Brand?        @relation("BrandLogo")
+  postImages PostImage[]
+  serviceAds ServiceAd[]
+
+  @@index([brandId])
+  @@index([sha256])
+
+  @@index([ownerId])
+}
+
+model ServiceAd {
+  id          String       @id @default(cuid())
+  ownerId    String?
+  name        String
+  headline    String?
+  description String?
+  price       Decimal?     @db.Decimal(10, 2)
+  website     String?
+  callToAction String?
+  imageId     String?
+  image       MediaAsset?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  brandId     String?
+  brand       Brand?       @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  category    String?
+  status      RecordStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  queues      PostingQueue[]
+
+  @@index([status])
+
+  @@index([ownerId])
+}
+
+/// A post or reusable template. Templates may contain {{variables}}.
+model Post {
+  id           String       @id @default(cuid())
+  ownerId    String?
+  title        String
+  body         String
+  isTemplate   Boolean      @default(false)
+  websiteUrl   String?
+  callToAction String?
+  videoUrl     String?
+  hashtags     String?
+  brandId      String?
+  brand        Brand?       @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  campaignId   String?
+  campaign     Campaign?    @relation("CampaignPosts", fields: [campaignId], references: [id], onDelete: SetNull)
+  status       RecordStatus @default(ACTIVE)
+  isDraft      Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  images       PostImage[]
+  campaignTemplates CampaignTemplate[]
+  queues       PostingQueue[]
+  history      PostingHistory[]
+
+  @@index([isTemplate])
+  @@index([campaignId])
+
+  @@index([ownerId])
+}
+
+model PostImage {
+  postId   String
+  assetId  String
+  position Int        @default(0)
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  asset    MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([postId, assetId])
+}
+
+// ───────────────────────────── Campaigns ─────────────────────────────
+
+model Campaign {
+  id             String         @id @default(cuid())
+  ownerId    String?
+  name           String
+  description    String?
+  brandId        String?
+  brand          Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  targetAudience String?
+  startDate      DateTime?
+  endDate        DateTime?
+  status         CampaignStatus @default(PLANNED)
+  postingGoal    Int?
+  notes          String?
+  // Values for {{variables}} in templates
+  businessName   String?
+  website        String?
+  offer          String?
+  price          String?
+  contactEmail   String?
+  phone          String?
+  callToAction   String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  states         CampaignState[]
+  cities         CampaignCity[]
+  opportunities  CampaignOpportunity[]
+  templates      CampaignTemplate[]
+  posts          Post[]         @relation("CampaignPosts")
+  queues         PostingQueue[]
+  history        PostingHistory[]
+
+  @@index([status])
+
+  @@index([ownerId])
+}
+
+model CampaignState {
+  campaignId String
+  stateId    String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  state      State    @relation(fields: [stateId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, stateId])
+}
+
+model CampaignCity {
+  campaignId String
+  cityId     String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, cityId])
+}
+
+model CampaignOpportunity {
+  campaignId    String
+  opportunityId String
+  addedAt       DateTime    @default(now())
+  campaign      Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, opportunityId])
+  @@index([opportunityId])
+}
+
+model CampaignTemplate {
+  campaignId String
+  postId     String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, postId])
+}
+
+// ───────────────────────────── Posting ─────────────────────────────
+
+model PostingQueue {
+  id          String             @id @default(cuid())
+  ownerId    String?
+  name        String
+  postId      String?
+  post        Post?              @relation(fields: [postId], references: [id], onDelete: SetNull)
+  serviceAdId String?
+  serviceAd   ServiceAd?         @relation(fields: [serviceAdId], references: [id], onDelete: SetNull)
+  campaignId  String?
+  campaign    Campaign?          @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  status      QueueStatus        @default(OPEN)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  items       PostingQueueItem[]
+
+  @@index([status])
+
+  @@index([ownerId])
+}
+
+model PostingQueueItem {
+  id              String       @id @default(cuid())
+  queueId         String
+  queue           PostingQueue @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  opportunityId   String
+  opportunity     Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  position        Int
+  status          PostStatus   @default(READY_TO_POST)
+  renderedContent String
+  historyId       String?
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([queueId, opportunityId])
+  @@index([queueId, position])
+}
+
+/// Permanent record. Rows are never deleted by the application.
+model PostingHistory {
+  id              String        @id @default(cuid())
+  ownerId    String?
+  occurredAt      DateTime      @default(now())
+  brandId         String?
+  brand           Brand?        @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  campaignId      String?
+  campaign        Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  postId          String?
+  post            Post?         @relation(fields: [postId], references: [id], onDelete: SetNull)
+  opportunityId   String?
+  opportunity     Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  // Snapshots so history stays readable even if records are renamed later
+  opportunityName String
+  cityName        String?
+  stateName       String?
+  content         String
+  contentHash     String
+  method          PostingMethod @default(MANUAL)
+  status          PostStatus
+  facebookPostUrl String?
+  notes           String?
+
+  @@index([occurredAt])
+  @@index([opportunityId, occurredAt])
+  @@index([campaignId])
+  @@index([status])
+
+  @@index([ownerId])
+}
+
+// ───────────────────────────── System ─────────────────────────────
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  ownerId    String?
+  createdAt  DateTime @default(now())
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  details    Json?
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([entityType, entityId])
+
+  @@index([ownerId])
+}
+
+/// Per-member settings.
+model AppSetting {
+  ownerId   String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([ownerId, key])
+}
+
+model FilterPreset {
+  id        String   @id @default(cuid())
+  ownerId   String?
+  name      String
+  scope     String
+  query     String
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, scope, name])
+}
+
+model BackupRecord {
+  id           String     @id @default(cuid())
+  ownerId    String?
+  createdAt    DateTime   @default(now())
+  kind         BackupKind
+  filename     String
+  sizeBytes    Int
+  sha256       String
+  recordCounts Json
+  /// gzip-compressed JSON snapshot. Kept in the database as a restore point.
+  data         Bytes?
+  note         String?
+
+  @@index([ownerId])
+}

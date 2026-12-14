@@ -1,0 +1,20 @@
+export type OppRow = {
+  id: string;
+  name: string;
+  url: string;
+  type: "GROUP" | "PAGE";
+  category: string | null;
+  city: string | null;
+  state: string;
+  stateAbbr: string | null;
+  memberCount: number | null;
+  membershipStatus: string;
+  joinApproval: string;
+  postApproval: string;
+  lastPostedAt: string | null;
+  nextEligibleAt: string | null;
+  eligibleToday: boolean;
+  isFavorite: boolean;
+  status: "ACTIVE" | "ARCHIVED";
+  totalPosts: number;
+};

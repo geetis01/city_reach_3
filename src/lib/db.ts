@@ -1,0 +1,183 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@/generated/prisma/client";
+
+/**
+ * Member data isolation.
+ *
+ * `prisma` (the client the app uses) automatically limits every member-owned table to the signed-in
+ * member: reads and writes get `ownerId = <member id>` added, and new rows get `ownerId` set.
+ * If no member can be determined, member-owned queries throw instead of running unscoped.
+ *
+ * `rawPrisma` is NOT scoped. Use it only for: authentication, the shared Master List
+ * (Opportunity rows with ownerId = NULL), the admin screens, and whole-database backups.
+ */
+
+/** Tables whose rows belong to one member. Everything else (geography, categories, users) is shared. */
+export const OWNED_MODELS = new Set([
+  "Region", "Opportunity", "Brand", "MediaAsset", "ServiceAd", "Post", "Campaign",
+  "PostingQueue", "PostingHistory", "ActivityLog", "AppSetting", "FilterPreset", "BackupRecord",
+]);
+
+/**
+ * Link tables without their own owner column. They are scoped through a parent that has one,
+ * and every id they point at must belong to the member.
+ */
+const CHILD_MODELS: Record<string, { parent: string; parentModel: string; refs: Record<string, string> }> = {
+  PostingQueueItem: { parent: "queue", parentModel: "PostingQueue", refs: { queueId: "PostingQueue", opportunityId: "Opportunity" } },
+  CampaignOpportunity: { parent: "campaign", parentModel: "Campaign", refs: { campaignId: "Campaign", opportunityId: "Opportunity" } },
+  CampaignTemplate: { parent: "campaign", parentModel: "Campaign", refs: { campaignId: "Campaign", postId: "Post" } },
+  CampaignState: { parent: "campaign", parentModel: "Campaign", refs: { campaignId: "Campaign" } },
+  CampaignCity: { parent: "campaign", parentModel: "Campaign", refs: { campaignId: "Campaign" } },
+  PostImage: { parent: "post", parentModel: "Post", refs: { postId: "Post", assetId: "MediaAsset" } },
+  RegionCity: { parent: "region", parentModel: "Region", refs: { regionId: "Region" } },
+};
+
+/** Foreign keys on member-owned tables that point at other member-owned tables. */
+const OWNED_REFS: Record<string, Record<string, string>> = {
+  Post: { brandId: "Brand", campaignId: "Campaign" },
+  Campaign: { brandId: "Brand" },
+  ServiceAd: { imageId: "MediaAsset", brandId: "Brand" },
+  Brand: { logoId: "MediaAsset" },
+  MediaAsset: { brandId: "Brand" },
+  PostingQueue: { postId: "Post", serviceAdId: "ServiceAd", campaignId: "Campaign" },
+  PostingHistory: { brandId: "Brand", campaignId: "Campaign", postId: "Post", opportunityId: "Opportunity" },
+};
+
+type Scope = { ownerId: string } | { unscoped: true };
+const scopeStore = new AsyncLocalStorage<Scope>();
+
+/** Run `fn` with every member-owned query limited to `ownerId`. */
+export function runAsOwner<T>(ownerId: string, fn: () => T): T {
+  return scopeStore.run({ ownerId }, fn);
+}
+/** Run `fn` with no member scoping. Admin and maintenance code only. */
+export function runUnscoped<T>(fn: () => T): T {
+  return scopeStore.run({ unscoped: true }, fn);
+}
+/** Set the member scope for the rest of the current request. Called by requireOwner(). */
+export function enterOwnerScope(ownerId: string) {
+  scopeStore.enterWith({ ownerId });
+}
+
+let ownerResolver: (() => Promise<string | null>) | null = null;
+/** auth.ts registers how to find the signed-in member from the session cookie. */
+export function setOwnerResolver(fn: () => Promise<string | null>) {
+  ownerResolver = fn;
+}
+
+async function currentScope(model: string): Promise<Scope> {
+  const s = scopeStore.getStore();
+  if (s) return s;
+  let id: string | null = null;
+  try {
+    id = ownerResolver ? await ownerResolver() : null;
+  } catch {
+    id = null;
+  }
+  if (!id) throw new Error(`Refusing to query ${model} without a signed-in member`);
+  return { ownerId: id };
+}
+
+type Args = Record<string, unknown> & { where?: Record<string, unknown>; data?: unknown; create?: Record<string, unknown> };
+
+function scopeArgs(operation: string, args: Args, ownerId: string): Args {
+  const a: Args = { ...(args ?? {}) };
+  switch (operation) {
+    case "findUnique":
+    case "findUniqueOrThrow":
+    case "findFirst":
+    case "findFirstOrThrow":
+    case "findMany":
+    case "count":
+    case "aggregate":
+    case "groupBy":
+    case "update":
+    case "updateMany":
+    case "updateManyAndReturn":
+    case "delete":
+    case "deleteMany":
+      a.where = { ...(a.where ?? {}), ownerId };
+      break;
+    case "create":
+      a.data = { ...((a.data as Record<string, unknown>) ?? {}), ownerId };
+      break;
+    case "createMany":
+    case "createManyAndReturn":
+      a.data = Array.isArray(a.data)
+        ? (a.data as Record<string, unknown>[]).map((d) => ({ ...d, ownerId }))
+        : { ...((a.data as Record<string, unknown>) ?? {}), ownerId };
+      break;
+    case "upsert":
+      a.where = { ...(a.where ?? {}), ownerId };
+      a.create = { ...(a.create ?? {}), ownerId };
+      break;
+    default:
+      throw new Error(`Unsupported operation ${operation} on a member-owned table`);
+  }
+  return a;
+}
+
+const WRITE_OPS = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert"]);
+
+function dataRows(operation: string, args: Args): Record<string, unknown>[] {
+  if (operation === "upsert") return [args.create ?? {}, (args.update as Record<string, unknown>) ?? {}];
+  const d = args.data;
+  if (Array.isArray(d)) return d as Record<string, unknown>[];
+  return d && typeof d === "object" ? [d as Record<string, unknown>] : [];
+}
+
+/** Throws unless every referenced id in a write belongs to the member. */
+async function assertRefsOwned(refs: Record<string, string>, operation: string, args: Args, ownerId: string) {
+  const wanted = new Map<string, Set<string>>();
+  for (const row of dataRows(operation, args)) {
+    for (const [field, model] of Object.entries(refs)) {
+      const v = row[field];
+      if (typeof v === "string") {
+        if (!wanted.has(model)) wanted.set(model, new Set());
+        wanted.get(model)!.add(v);
+      }
+    }
+  }
+  for (const [model, ids] of wanted) {
+    const delegate = (rawPrisma as unknown as Record<string, { count: (a: unknown) => Promise<number> }>)[model.charAt(0).toLowerCase() + model.slice(1)];
+    const n = await delegate.count({ where: { id: { in: [...ids] }, ownerId } });
+    if (n !== ids.size) throw new Error("Not found");
+  }
+}
+
+function create() {
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  return new PrismaClient({ adapter });
+}
+
+const globalForPrisma = globalThis as unknown as { rawPrisma?: PrismaClient };
+export const rawPrisma: PrismaClient = globalForPrisma.rawPrisma ?? create();
+if (process.env.NODE_ENV !== "production") globalForPrisma.rawPrisma = rawPrisma;
+
+export const prisma = rawPrisma.$extends({
+  name: "member-scope",
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        const child = CHILD_MODELS[model];
+        if (!OWNED_MODELS.has(model) && !child) return query(args);
+        const scope = await currentScope(model);
+        if ("unscoped" in scope) return query(args);
+        const ownerId = scope.ownerId;
+        const a = (args ?? {}) as Args;
+        if (child) {
+          if (WRITE_OPS.has(operation)) await assertRefsOwned(child.refs, operation, a, ownerId);
+          if (operation.startsWith("create")) return query(args);
+          // Reads, updates and deletes only see rows whose parent belongs to the member.
+          const scoped: Args = { ...a, where: { ...(a.where ?? {}), [child.parent]: { ownerId } } };
+          return query(scoped as typeof args);
+        }
+        if (WRITE_OPS.has(operation) && OWNED_REFS[model]) await assertRefsOwned(OWNED_REFS[model], operation, a, ownerId);
+        return query(scopeArgs(operation, a, ownerId) as typeof args);
+      },
+    },
+  },
+});
+
+export type Db = typeof prisma;

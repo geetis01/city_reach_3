@@ -1,0 +1,117 @@
+import "server-only";
+import { rawPrisma, prisma } from "./db";
+import type { Prisma, User } from "@/generated/prisma/client";
+import { isPro } from "./auth";
+
+/**
+ * The shared Master List: Opportunity rows with ownerId = NULL, curated by admins.
+ * Every member can browse names and places; Facebook links, rules and actions are for Pro members.
+ * Pro members copy entries into their own list ("Add to my groups"), where posting works as usual.
+ */
+
+export const MASTER_PAGE_SIZE = 50;
+
+export type MasterFilters = { q?: string; stateId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; page?: number };
+
+function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
+  const and: Prisma.OpportunityWhereInput[] = [{ ownerId: null, status: "ACTIVE" }];
+  if (f.stateId) and.push({ stateId: f.stateId });
+  if (f.type) and.push({ type: f.type });
+  if (f.noApproval) and.push({ joinApproval: "NO_APPROVAL", postApproval: "NO_APPROVAL" });
+  const q = f.q?.trim();
+  if (q) {
+    const c = { contains: q, mode: "insensitive" as const };
+    and.push({ OR: [{ name: c }, { city: { name: c } }, { county: { name: c } }, { state: { name: c } }, { category: { name: c } }] });
+  }
+  return { AND: and };
+}
+
+/** Fields every member may see. */
+const PUBLIC_SELECT = {
+  id: true, name: true, type: true, memberCount: true,
+  city: { select: { name: true } }, county: { select: { name: true } },
+  state: { select: { name: true, abbreviation: true } }, category: { select: { name: true } },
+} as const;
+
+/** Extra fields for Pro members and admins. */
+const PRO_SELECT = {
+  ...PUBLIC_SELECT,
+  url: true, joinApproval: true, postApproval: true, businessPromotions: true, externalLinks: true,
+  imagePosts: true, minDaysBetweenPosts: true, groupRules: true, lastVerifiedAt: true,
+} as const;
+
+export type MasterRowPublic = Prisma.OpportunityGetPayload<{ select: typeof PUBLIC_SELECT }>;
+export type MasterRowPro = Prisma.OpportunityGetPayload<{ select: typeof PRO_SELECT }>;
+
+export async function listMaster(user: Pick<User, "level" | "isAdmin">, f: MasterFilters) {
+  const where = masterWhere(f);
+  const page = Math.max(1, f.page ?? 1);
+  const pro = isPro(user);
+  const [total, rows] = await Promise.all([
+    rawPrisma.opportunity.count({ where }),
+    rawPrisma.opportunity.findMany({
+      where, orderBy: [{ state: { name: "asc" } }, { name: "asc" }],
+      skip: (page - 1) * MASTER_PAGE_SIZE, take: MASTER_PAGE_SIZE,
+      // Beginners never receive links or rules from the server, not just hidden on screen.
+      select: pro ? PRO_SELECT : PUBLIC_SELECT,
+    }),
+  ]);
+  return { total, page, pages: Math.max(1, Math.ceil(total / MASTER_PAGE_SIZE)), pro, rows: rows as (MasterRowPublic & Partial<MasterRowPro>)[] };
+}
+
+export async function masterCount() {
+  return rawPrisma.opportunity.count({ where: { ownerId: null, status: "ACTIVE" } });
+}
+
+/** Fields copied between a member's list and the Master List. Per-member progress (membership, posts, favorites) is not copied. */
+const COPY_FIELDS = [
+  "countryId", "stateId", "countyId", "cityId", "name", "url", "normalizedUrl", "type", "categoryId", "memberCount",
+  "joinApproval", "postApproval", "businessPromotions", "affiliatePromotions", "externalLinks", "imagePosts", "videoPosts",
+  "allowedPostingDays", "minDaysBetweenPosts", "postingFrequencyNote", "groupRules", "lastVerifiedAt",
+] as const;
+
+function pick(o: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const k of COPY_FIELDS) out[k] = o[k];
+  return out;
+}
+
+/** Pro: copy Master List entries into the signed-in member's own list. Skips ones already there. */
+export async function addMasterToMyList(ids: string[]) {
+  const masters = await rawPrisma.opportunity.findMany({ where: { id: { in: ids }, ownerId: null, status: "ACTIVE" } });
+  const mine = await prisma.opportunity.findMany({ where: { normalizedUrl: { in: masters.map((m) => m.normalizedUrl) } }, select: { normalizedUrl: true } });
+  const have = new Set(mine.map((m) => m.normalizedUrl));
+  let added = 0;
+  for (const m of masters) {
+    if (have.has(m.normalizedUrl)) continue;
+    // `prisma` (member-scoped) sets ownerId to the signed-in member.
+    await prisma.opportunity.create({ data: { ...(pick(m) as Prisma.OpportunityUncheckedCreateInput), sourceMasterId: m.id } });
+    added++;
+  }
+  return { added, skipped: masters.length - added };
+}
+
+/** Admin: publish entries from the admin's own list to the Master List (adds new, refreshes existing by URL). */
+export async function publishToMaster(ids: string[]) {
+  const own = await prisma.opportunity.findMany({ where: { id: { in: ids } } });
+  let created = 0;
+  let updated = 0;
+  for (const o of own) {
+    const data = pick(o) as Prisma.OpportunityUncheckedCreateInput;
+    const existing = await rawPrisma.opportunity.findFirst({ where: { ownerId: null, normalizedUrl: o.normalizedUrl } });
+    if (existing) {
+      await rawPrisma.opportunity.update({ where: { id: existing.id }, data: { ...data, status: "ACTIVE" } });
+      updated++;
+    } else {
+      await rawPrisma.opportunity.create({ data: { ...data, ownerId: null } });
+      created++;
+    }
+  }
+  return { created, updated };
+}
+
+/** Admin: take entries off the Master List. Members' own copies are not affected. */
+export async function removeFromMaster(ids: string[]) {
+  const r = await rawPrisma.opportunity.deleteMany({ where: { id: { in: ids }, ownerId: null } });
+  return r.count;
+}
