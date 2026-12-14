@@ -8,8 +8,8 @@ import type { EmailTokenKind } from "@/generated/prisma/client";
 
 /**
  * Email sending through SMTP. For a Google account:
- *   SMTP_HOST=smtp.gmail.com  SMTP_PORT=465  SMTP_USER=<gmail address>
- *   SMTP_PASSWORD=<16-character Google app password>  EMAIL_FROM="City Reach <gmail address>"
+  *   SMTP_HOST=mail.example.com  SMTP_PORT=465 (SSL)  SMTP_USER=<mailbox address>
+  *   SMTP_PASSWORD=<mailbox password>  EMAIL_FROM="City Reach <mailbox address>"
  */
 export function emailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
