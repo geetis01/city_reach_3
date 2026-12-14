@@ -45,7 +45,9 @@ const OWNED_REFS: Record<string, Record<string, string>> = {
 };
 
 type Scope = { ownerId: string } | { unscoped: true };
-const scopeStore = new AsyncLocalStorage<Scope>();
+// One store per process, even if the bundler loads this module more than once.
+const g = globalThis as unknown as { __crScope?: AsyncLocalStorage<Scope>; __crResolver?: () => Promise<string | null> };
+const scopeStore = (g.__crScope ??= new AsyncLocalStorage<Scope>());
 
 /**
  * Run `fn` with every member-owned query limited to `ownerId`.
@@ -63,10 +65,21 @@ export function enterOwnerScope(ownerId: string) {
   scopeStore.enterWith({ ownerId });
 }
 
-let ownerResolver: (() => Promise<string | null>) | null = null;
 /** auth.ts registers how to find the signed-in member from the session cookie. */
 export function setOwnerResolver(fn: () => Promise<string | null>) {
-  ownerResolver = fn;
+  g.__crResolver = fn;
+}
+
+/** The registered resolver, loading auth.ts on demand if no page has imported it yet. */
+async function resolveOwner(): Promise<string | null> {
+  if (!g.__crResolver) {
+    try {
+      await import("./auth"); // registers the resolver as a side effect
+    } catch {
+      return null; // outside a web request (scripts): no member
+    }
+  }
+  return g.__crResolver ? g.__crResolver() : null;
 }
 
 async function currentScope(model: string): Promise<Scope> {
@@ -74,7 +87,7 @@ async function currentScope(model: string): Promise<Scope> {
   if (s) return s;
   let id: string | null = null;
   try {
-    id = ownerResolver ? await ownerResolver() : null;
+    id = await resolveOwner();
   } catch {
     id = null;
   }
