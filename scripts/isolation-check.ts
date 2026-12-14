@@ -10,6 +10,20 @@ const rejects = async (name: string, p: () => Promise<unknown>) => { try { await
 
 async function main() {
   const mi = await rawPrisma.state.findFirstOrThrow({ where: { name: "Michigan" } });
+  // Remove test members from an earlier run, with everything they own.
+  const old = await rawPrisma.user.findMany({ where: { username: { in: ["alice", "bob"] } }, select: { id: true } });
+  await rawPrisma.opportunity.deleteMany({ where: { ownerId: null, name: "Master entry" } });
+  if (old.length) {
+    const where = { ownerId: { in: old.map((u) => u.id) } };
+    await rawPrisma.postingQueue.deleteMany({ where }); await rawPrisma.postingHistory.deleteMany({ where });
+    await rawPrisma.campaign.deleteMany({ where }); await rawPrisma.post.deleteMany({ where });
+    await rawPrisma.serviceAd.deleteMany({ where }); await rawPrisma.opportunity.deleteMany({ where });
+    await rawPrisma.region.deleteMany({ where }); await rawPrisma.filterPreset.deleteMany({ where });
+    await rawPrisma.appSetting.deleteMany({ where }); await rawPrisma.activityLog.deleteMany({ where });
+    await rawPrisma.backupRecord.deleteMany({ where }); await rawPrisma.brand.deleteMany({ where });
+    await rawPrisma.mediaAsset.deleteMany({ where }); await rawPrisma.niche.deleteMany({ where });
+    await rawPrisma.user.deleteMany({ where: { id: { in: old.map((u) => u.id) } } });
+  }
   const a = await rawPrisma.user.create({ data: { username: "alice", email: "a@x.com", passwordHash: "x", emailVerifiedAt: new Date() } });
   const b = await rawPrisma.user.create({ data: { username: "bob", email: "b@x.com", passwordHash: "x", emailVerifiedAt: new Date() } });
   const url = "https://www.facebook.com/groups/samegroup";
@@ -78,7 +92,7 @@ async function main() {
 
   // No member = refuse
   await rejects("query without a member is refused", () => prisma.opportunity.findMany());
-  check("unscoped admin sees all", (await runUnscoped(() => prisma.opportunity.count())) === 3);
+  check("unscoped admin sees all", (await runUnscoped(() => prisma.opportunity.count())) === (await rawPrisma.opportunity.count()));
   check("shared tables unaffected", (await runAsOwner(a.id, () => prisma.state.count())) === (await rawPrisma.state.count()));
 
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");

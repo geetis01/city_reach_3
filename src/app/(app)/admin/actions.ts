@@ -118,6 +118,7 @@ export async function deleteMemberAction(id: string, confirmText: string): Promi
     await tx.backupRecord.deleteMany({ where });
     await tx.brand.deleteMany({ where });
     await tx.mediaAsset.deleteMany({ where });
+    await tx.niche.deleteMany({ where }); // their private niches (tags cascade)
     await tx.user.delete({ where: { id } }); // sessions and email links cascade
   }, { timeout: 60_000 });
   await logActivity(ACTIONS.MEMBER_ADMIN, "user", null, `Permanently deleted member ${u.username} (${u.email ?? "no email"}) and their data`);
