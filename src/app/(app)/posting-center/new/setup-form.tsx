@@ -8,9 +8,9 @@ import { MultiSelect } from "@/components/multi-select";
 import type { Option } from "@/components/ui/combobox";
 import { createQueueAction } from "../actions";
 
-export function QueueSetupForm({ posts, ads, campaigns, states, cities, initial }: {
+export function QueueSetupForm({ posts, ads, campaigns, states, cities, niches, initial }: {
   posts: { id: string; title: string; isTemplate: boolean; isDraft: boolean }[]; ads: { id: string; name: string }[];
-  campaigns: Option[]; states: Option[]; cities: (Option & { stateId: string })[];
+  campaigns: Option[]; states: Option[]; cities: (Option & { stateId: string })[]; niches: Option[];
   initial: { source: string; campaignId: string; campaignOnly: boolean; downDirty: boolean; favorites: boolean; eligibleToday: boolean };
 }) {
   const [stateIds, setStateIds] = useState<string[]>([]);
@@ -50,6 +50,7 @@ export function QueueSetupForm({ posts, ads, campaigns, states, cities, initial 
         <p className="text-xs text-muted">Choose states, cities, or both. When cities are chosen, only those cities are included. Leave both empty to include every location.</p>
         <Field group label="States"><MultiSelect name="stateIds" options={states} onChange={setStateIds} /></Field>
         <Field group label="Cities"><MultiSelect name="cityIds" options={cityOpts} /></Field>
+        <Field group label="Niches" hint="Only groups tagged with any of these niches. Leave empty for all. Choose the state Nationwide / online for groups not tied to a town."><MultiSelect name="nicheIds" options={niches} height="h-36" /></Field>
       </section>
       <div className="xl:col-span-2 flex flex-wrap gap-2">
         <Button type="submit" name="intent" value="create">Build posting queue</Button>

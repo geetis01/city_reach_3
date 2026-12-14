@@ -27,7 +27,7 @@ export async function OpportunityListView({ searchParams, fixed = {}, hide = [],
     getRefData(),
   ]);
   const data: OppRow[] = rows.map((r) => ({
-    id: r.id, name: r.name, url: r.url, type: r.type, category: r.category?.name ?? null, city: r.city?.name ?? null,
+    id: r.id, name: r.name, url: r.url, type: r.type, category: r.category?.name ?? null, niches: r.niches.map((n) => n.niche.name), city: r.city?.name ?? null,
     state: r.state.name, stateAbbr: r.state.abbreviation, memberCount: r.memberCount, membershipStatus: r.membershipStatus,
     joinApproval: r.joinApproval, postApproval: r.postApproval, lastPostedAt: r.lastPostedAt?.toISOString() ?? null,
     nextEligibleAt: r.nextEligibleAt?.toISOString() ?? null, eligibleToday: isEligibleToday(r, s.timeZone),
@@ -50,6 +50,7 @@ export async function OpportunityListView({ searchParams, fixed = {}, hide = [],
     states: ref.stateOptions,
     cities: ref.cityOptions,
     categories: ref.categories.map((c) => ({ value: c.id, label: c.name })),
+    niches: ref.nicheOptions,
     campaigns: ref.campaigns.map((c) => ({ value: c.id, label: c.name })),
     brands: ref.brands.map((b) => ({ value: b.id, label: b.name })),
     regions: ref.regions.map((r) => ({ value: r.id, label: r.name })),
@@ -72,7 +73,7 @@ export async function OpportunityListView({ searchParams, fixed = {}, hide = [],
       </div>
       {data.length ? (
         <OpportunityTable rows={data} timeZone={s.timeZone} exportHref={`/api/export?${exportParams}`}
-          bulk={{ categories: options.categories, states: options.states, cities: options.cities, campaigns: options.campaigns, isAdmin: Boolean((await getOwner())?.isAdmin) }} />
+          bulk={{ categories: options.categories, states: options.states, cities: options.cities, campaigns: options.campaigns, niches: options.niches, isAdmin: Boolean((await getOwner())?.isAdmin) }} />
       ) : (
         <Empty>{emptyText ?? "No opportunities match these filters."}</Empty>
       )}

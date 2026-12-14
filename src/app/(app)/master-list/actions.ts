@@ -98,7 +98,7 @@ export async function archiveOpportunityAction(id: string, archive: boolean): Pr
 const Bulk = z.object({
   ids: z.array(z.string()).min(1, "Select at least one record").max(5000),
   op: z.enum([
-    "category", "city", "state", "campaign", "favorite", "unfavorite", "joinApproval", "postApproval", "archive", "restore", "publish",
+    "category", "city", "state", "campaign", "favorite", "unfavorite", "joinApproval", "postApproval", "archive", "restore", "publish", "niche",
   ]),
   value: z.string().optional(),
 });
@@ -150,6 +150,13 @@ export async function bulkAction(input: z.infer<typeof Bulk>): Promise<ActionRes
       if (!c) return fail("Choose a campaign");
       await prisma.campaignOpportunity.createMany({ data: ids.map((opportunityId) => ({ campaignId: c.id, opportunityId })), skipDuplicates: true });
       summary = `Added to campaign "${c.name}"`;
+      break;
+    }
+    case "niche": {
+      const n = await prisma.niche.findUnique({ where: { id: value ?? "" } });
+      if (!n) return fail("Choose a niche");
+      await prisma.opportunityNiche.createMany({ data: ids.map((opportunityId) => ({ opportunityId, nicheId: n.id })), skipDuplicates: true });
+      summary = `Added niche "${n.name}"`;
       break;
     }
     case "favorite":

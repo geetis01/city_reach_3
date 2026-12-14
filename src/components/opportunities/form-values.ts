@@ -4,7 +4,7 @@ export type OppFormValues = {
   memberCount: string; membershipStatus: string; joinApproval: string; postApproval: string;
   businessPromotions: string; affiliatePromotions: string; externalLinks: string; imagePosts: string; videoPosts: string;
   allowedPostingDays: number[]; minDaysBetweenPosts: string; postingFrequencyNote: string; groupRules: string;
-  lastVerifiedAt: string; metaPageId: string; isFavorite: boolean; notes: string;
+  lastVerifiedAt: string; metaPageId: string; isFavorite: boolean; notes: string; nicheIds: string[];
 };
 
 export const EMPTY_OPP: OppFormValues = {
@@ -12,6 +12,6 @@ export const EMPTY_OPP: OppFormValues = {
   membershipStatus: "NOT_CHECKED", joinApproval: "NOT_CHECKED", postApproval: "NOT_CHECKED",
   businessPromotions: "UNKNOWN", affiliatePromotions: "UNKNOWN", externalLinks: "UNKNOWN", imagePosts: "UNKNOWN", videoPosts: "UNKNOWN",
   allowedPostingDays: [], minDaysBetweenPosts: "", postingFrequencyNote: "", groupRules: "", lastVerifiedAt: "", metaPageId: "",
-  isFavorite: false, notes: "",
+  isFavorite: false, notes: "", nicheIds: [],
 };
 

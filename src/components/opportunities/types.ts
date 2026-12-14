@@ -4,6 +4,7 @@ export type OppRow = {
   url: string;
   type: "GROUP" | "PAGE";
   category: string | null;
+  niches: string[];
   city: string | null;
   state: string;
   stateAbbr: string | null;

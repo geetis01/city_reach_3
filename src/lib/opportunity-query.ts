@@ -8,6 +8,7 @@ export type OppFilters = {
   city?: string;
   county?: string;
   category?: string;
+  niche?: string;
   type?: "GROUP" | "PAGE" | "";
   membership?: string;
   joinApproval?: string;
@@ -54,6 +55,7 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
     city: g("city"),
     county: g("county"),
     category: g("category"),
+    niche: g("niche"),
     type: enumOk(g("type"), ["GROUP", "PAGE"]) as OppFilters["type"],
     membership: g("membership"),
     joinApproval: g("joinApproval"),
@@ -100,6 +102,7 @@ export function buildWhere(f: OppFilters, timeZone: string): Prisma.OpportunityW
   if (f.city) and.push({ cityId: f.city });
   if (f.county) and.push({ countyId: f.county });
   if (f.category) and.push(f.category === "none" ? { categoryId: null } : { categoryId: f.category });
+  if (f.niche) and.push({ niches: { some: { nicheId: f.niche } } });
   if (f.type) and.push({ type: f.type });
   if (f.membership) and.push({ membershipStatus: f.membership as never });
   if (f.joinApproval) and.push({ joinApproval: f.joinApproval as never });
@@ -121,6 +124,7 @@ export function buildWhere(f: OppFilters, timeZone: string): Prisma.OpportunityW
         { name: c }, { url: c }, { normalizedUrl: c }, { notes: c }, { groupRules: c },
         { state: { name: c } }, { state: { abbreviation: c } }, { city: { name: c } }, { county: { name: c } },
         { category: { name: c } },
+        { niches: { some: { niche: { name: c } } } },
         { campaigns: { some: { campaign: { name: c } } } },
         { campaigns: { some: { campaign: { brand: { name: c } } } } },
       ],
@@ -139,4 +143,5 @@ export const OPP_LIST_INCLUDE = {
   city: { select: { id: true, name: true } },
   county: { select: { id: true, name: true } },
   category: { select: { id: true, name: true } },
+  niches: { select: { niche: { select: { name: true } } } },
 } satisfies Prisma.OpportunityInclude;

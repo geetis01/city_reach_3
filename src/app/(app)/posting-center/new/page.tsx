@@ -19,7 +19,7 @@ export default async function NewQueuePage({ searchParams }: { searchParams: Pro
       <QueueSetupForm
         posts={posts} ads={ads}
         campaigns={ref.campaigns.map((c) => ({ value: c.id, label: c.name }))}
-        states={ref.stateOptions} cities={ref.cityOptions}
+        states={ref.stateOptions} cities={ref.cityOptions} niches={ref.nicheOptions}
         initial={{ source, campaignId: sp.campaign ?? "", campaignOnly: !!sp.campaign, downDirty: sp.source === "downDirty",
           favorites: sp.favorites === "1", eligibleToday: sp.eligible === "1" }} />
     </>

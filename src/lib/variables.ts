@@ -1,7 +1,7 @@
 /** Dynamic posting variables: {{city}}, {{state}}, … */
 
 export const VARIABLES = [
-  "city", "state", "county", "business_name", "website", "offer", "price", "contact_email", "phone", "call_to_action",
+  "city", "state", "county", "niche", "business_name", "website", "offer", "price", "contact_email", "phone", "call_to_action",
 ] as const;
 export type VariableName = (typeof VARIABLES)[number];
 export type VariableValues = Partial<Record<VariableName, string | null | undefined>>;
@@ -36,6 +36,8 @@ export type VariableContext = {
   city?: { name: string } | null;
   state?: { name: string } | null;
   county?: { name: string } | null;
+  /** The group's first niche, e.g. "Dog lovers". */
+  niche?: { name: string } | null;
   campaign?: {
     businessName?: string | null; website?: string | null; offer?: string | null; price?: string | null;
     contactEmail?: string | null; phone?: string | null; callToAction?: string | null;
@@ -52,6 +54,7 @@ export function buildValues(ctx: VariableContext): VariableValues {
     city: ctx.city?.name,
     state: ctx.state?.name,
     county: ctx.county?.name,
+    niche: ctx.niche?.name,
     business_name: c.businessName || b?.name,
     website: c.website || ctx.post?.websiteUrl || b?.website,
     offer: c.offer,

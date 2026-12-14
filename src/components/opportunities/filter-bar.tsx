@@ -14,6 +14,7 @@ export type FilterOptions = {
   states: Option[];
   cities: (Option & { stateId: string })[];
   categories: Option[];
+  niches: Option[];
   campaigns: Option[];
   brands: Option[];
   regions: Option[];
@@ -65,6 +66,9 @@ export function FilterBar({ options, hide = [], presets, scope, showPromo }: {
         ) : null}
         {show("category") ? (
           <div><Label>Category</Label><Combobox name="category" options={[{ value: "none", label: "Uncategorized" }, ...options.categories]} defaultValue={sp.get("category") ?? ""} emptyLabel="All categories" /></div>
+        ) : null}
+        {show("niche") ? (
+          <div><Label>Niche</Label><Combobox name="niche" options={options.niches} defaultValue={sp.get("niche") ?? ""} emptyLabel="All niches" /></div>
         ) : null}
         {show("type") ? (
           <div><Label htmlFor="f-type">Type</Label>

@@ -18,6 +18,7 @@ export const QueueSetup = z.object({
   campaignId: z.string().optional().transform((v) => v || null),
   stateIds: z.array(z.string()).default([]),
   cityIds: z.array(z.string()).default([]),
+  nicheIds: z.array(z.string()).default([]),
   type: z.enum(["", "GROUP", "PAGE"]).default(""),
   downDirty: z.boolean().default(false),
   favorites: z.boolean().default(false),
@@ -38,6 +39,7 @@ export async function queueTargetsWhere(s: QueueSetupT): Promise<Prisma.Opportun
   if (s.cityIds.length) and.push({ cityId: { in: s.cityIds } });
   else if (s.stateIds.length) and.push({ stateId: { in: s.stateIds } });
   if (s.type) and.push({ type: s.type });
+  if (s.nicheIds.length) and.push({ niches: { some: { nicheId: { in: s.nicheIds } } } });
   if (s.downDirty) and.push(DOWN_AND_DIRTY_WHERE);
   if (s.favorites) and.push({ isFavorite: true });
   if (s.promoApproved) and.push({ businessPromotions: "YES" });
@@ -69,7 +71,7 @@ export async function createQueue(setup: QueueSetupT) {
   const brand = brandId ? await prisma.brand.findUnique({ where: { id: brandId } }) : null;
   const opps = await prisma.opportunity.findMany({
     where: await queueTargetsWhere(setup),
-    include: { city: true, state: true, county: true },
+    include: { city: true, state: true, county: true, niches: { select: { niche: { select: { name: true } } }, take: 1 } },
     orderBy: [{ state: { name: "asc" } }, { city: { name: "asc" } }, { name: "asc" }],
     take: 2000,
   });
@@ -82,7 +84,7 @@ export async function createQueue(setup: QueueSetupT) {
       items: {
         create: opps.map((o, position) => ({
           opportunityId: o.id, position,
-          renderedContent: renderTemplate(src.text, buildValues({ city: o.city, state: o.state, county: o.county, campaign, brand, post: src.post })).text,
+          renderedContent: renderTemplate(src.text, buildValues({ city: o.city, state: o.state, county: o.county, niche: o.niches[0]?.niche ?? null, campaign, brand, post: src.post })).text,
         })),
       },
     },

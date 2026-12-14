@@ -63,13 +63,14 @@ export const OpportunityInput = z.object({
   metaPageId: optStr(64).refine((v) => !v || /^\d+$/.test(v), "Meta Page ID must be numeric"),
   isFavorite: z.boolean().default(false),
   notes: optStr(20000),
+  nicheIds: z.array(z.string().min(1).max(50)).max(50).default([]),
 });
 export type OpportunityInputT = z.infer<typeof OpportunityInput>;
 
 export function formToOpportunityInput(fd: FormData) {
   const o: Record<string, unknown> = {};
   for (const k of Object.keys(OpportunityInput.shape)) {
-    if (k === "allowedPostingDays") o[k] = fd.getAll(k).map(String);
+    if (k === "allowedPostingDays" || k === "nicheIds") o[k] = fd.getAll(k).map(String).filter(Boolean);
     else if (k === "isFavorite") o[k] = fd.get(k) === "on" || fd.get(k) === "true";
     else {
       const v = fd.get(k);
@@ -142,6 +143,13 @@ function dataFrom(input: OpportunityInputT) {
   };
 }
 
+/** Replace a group's niches. The member-scoped client checks the group and every niche are visible to the member. */
+export async function setNiches(opportunityId: string, nicheIds: string[]) {
+  const ids = [...new Set(nicheIds)];
+  await prisma.opportunityNiche.deleteMany({ where: { opportunityId } });
+  if (ids.length) await prisma.opportunityNiche.createMany({ data: ids.map((nicheId) => ({ opportunityId, nicheId })) });
+}
+
 export async function createOpportunity(input: OpportunityInputT, source = "manual") {
   try {
     normalizeFacebookUrl(input.url);
@@ -159,6 +167,7 @@ export async function createOpportunity(input: OpportunityInputT, source = "manu
     s.timeZone, s.defaultPostingIntervalDays,
   );
   const created = await prisma.opportunity.create({ data: { ...data, ...geo, nextEligibleAt } });
+  await setNiches(created.id, input.nicheIds);
   await logActivity(ACTIONS.OPP_ADDED, "opportunity", created.id, `Added ${created.type.toLowerCase()} "${created.name}"`, { source });
   return created;
 }
@@ -182,6 +191,7 @@ export async function updateOpportunity(id: string, input: OpportunityInputT) {
     s.timeZone, s.defaultPostingIntervalDays,
   );
   const updated = await prisma.opportunity.update({ where: { id }, data: { ...data, ...geo, nextEligibleAt } });
+  await setNiches(id, input.nicheIds);
   await logChanges(before, updated);
   return updated;
 }

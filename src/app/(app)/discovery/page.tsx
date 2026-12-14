@@ -33,19 +33,25 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
   const cityId = one("city");
   const county = one("county").trim();
   const business = one("business").trim().slice(0, 100);
+  const nicheId = one("niche");
+  const niche = ref.niches.find((n) => n.id === nicheId);
   const topics = new Set((Array.isArray(sp.topic) ? sp.topic : sp.topic ? [sp.topic] : []) as string[]);
   const searched = "go" in sp;
 
   const state = ref.states.find((x) => x.id === stateId);
   const stateCities = stateId ? await prisma.city.findMany({ where: { stateId }, orderBy: { name: "asc" }, select: { id: true, name: true, stateId: true, county: { select: { name: true } } } }) : [];
   const city = stateCities.find((x) => x.id === cityId);
-  const place = [city?.name ?? (county ? `${county} County` : ""), state?.abbreviation ?? state?.name ?? ""].filter(Boolean).join(" ");
+  const nationwide = Boolean(state?.name.startsWith("Nationwide"));
+  // Nationwide / online: search by niche or topic only, with no place name.
+  const place = nationwide ? "" : [city?.name ?? (county ? `${county} County` : ""), state?.abbreviation ?? state?.name ?? ""].filter(Boolean).join(" ");
 
-  const searches: { label: string; query: string; category?: string }[] = [];
-  if (searched && place) {
-    if (!topics.size && !business) searches.push({ label: "General", query: place });
-    for (const t of TOPICS) if (topics.has(t.key)) searches.push({ label: t.label, query: `${place} ${t.terms}`, category: t.category });
-    if (business) searches.push({ label: `Business category: ${business}`, query: `${place} ${business}` });
+  const searches: { label: string; query: string; category?: string; niche?: string }[] = [];
+  const canSearch = searched && Boolean(place || niche || business || topics.size);
+  if (canSearch) {
+    if (niche) searches.push({ label: `Niche: ${niche.name}`, query: [place, niche.name.replace(/&/g, " ")].filter(Boolean).join(" ").replace(/\s+/g, " "), niche: niche.id });
+    if (!topics.size && !business && !niche && place) searches.push({ label: "General", query: place });
+    for (const t of TOPICS) if (topics.has(t.key)) searches.push({ label: t.label, query: [place, t.terms].filter(Boolean).join(" "), category: t.category });
+    if (business) searches.push({ label: `Business category: ${business}`, query: [place, business].filter(Boolean).join(" ") });
   }
   const catId = (name?: string) => ref.categories.find((c) => c.name === name)?.id ?? "";
 
@@ -67,6 +73,9 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
                 {stateCities.map((c) => <option key={c.id} value={c.id}>{c.name}{c.county ? ` (${countyLabel(c.county.name)})` : ""}</option>)}</Select>
             </Field>
             <Field label="County (optional)"><Input name="county" defaultValue={county} placeholder="e.g. Crawford" /></Field>
+            <Field label="Niche (optional)" hint="Search for an interest or audience. With the state Nationwide / online, searches use the niche alone.">
+              <Select name="niche" defaultValue={nicheId}><option value="">— None —</option>{ref.niches.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select>
+            </Field>
             <Field label="Business category (optional)"><Input name="business" defaultValue={business} placeholder="e.g. landscaping, restaurant" /></Field>
             <fieldset>
               <legend className="text-xs font-medium text-muted mb-1">Topics</legend>
@@ -80,9 +89,9 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
           </form>
         </Card>
         <Card>
-          <CardHeader title="Facebook search links" description={searched && place ? `For ${place}. ${existing} active records are already saved for this location.` : undefined}
-            actions={searched && state ? <Link className="text-xs text-accent hover:underline" href={`/master-list?state=${stateId}${city ? `&city=${city.id}` : ""}`}>View saved records</Link> : null} />
-          {!searched ? <Empty>Choose a place and topics, then build searches.</Empty> : !place ? <Empty>Choose a state (and ideally a city).</Empty> : (
+          <CardHeader title="Facebook search links" description={canSearch ? `${place ? `For ${place}` : "Nationwide"}${niche ? ` · niche ${niche.name}` : ""}. ${existing} active records are already saved for this location.` : undefined}
+            actions={searched && state ? <Link className="text-xs text-accent hover:underline" href={`/my-list?state=${stateId}${city ? `&city=${city.id}` : ""}${niche ? `&niche=${niche.id}` : ""}`}>View saved records</Link> : null} />
+          {!searched ? <Empty>Choose a place, a niche or topics, then build searches.</Empty> : !canSearch ? <Empty>Choose a state (and ideally a city), or a niche.</Empty> : (
             <ul className="divide-y divide-border">
               {searches.map((x) => (
                 <li key={x.label} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -93,7 +102,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
                   <a className="inline-flex h-8 items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-medium text-white hover:bg-accent-strong" href={facebookSearchUrl("groups", x.query)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} /> Search groups</a>
                   <a className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-xs hover:bg-surface-2" href={facebookSearchUrl("pages", x.query)} target="_blank" rel="noopener noreferrer"><ExternalLink size={12} /> Search pages</a>
                   <Link className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs hover:bg-surface-2"
-                    href={`/opportunities/new?state=${stateId}${city ? `&city=${city.id}` : ""}${x.category ? `&category=${catId(x.category)}` : ""}`}>Save a result…</Link>
+                    href={`/opportunities/new?state=${stateId}${city ? `&city=${city.id}` : ""}${x.category ? `&category=${catId(x.category)}` : ""}${x.niche ? `&niche=${x.niche}` : ""}`}>Save a result…</Link>
                 </li>
               ))}
             </ul>
@@ -103,6 +112,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
             <form action="/opportunities/new" className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="state" value={stateId} />
               {city ? <input type="hidden" name="city" value={city.id} /> : null}
+              {niche ? <input type="hidden" name="niche" value={niche.id} /> : null}
               <Field label="Facebook URL" className="flex-1 min-w-64"><Input name="url" placeholder="https://www.facebook.com/groups/…" required /></Field>
               <Field label="Name" className="min-w-48"><Input name="name" /></Field>
               <Field label="Type"><Select name="type"><option value="GROUP">Group</option><option value="PAGE">Page</option></Select></Field>

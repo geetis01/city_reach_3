@@ -22,6 +22,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     where: { id },
     include: {
       state: true, city: true, county: true,
+      niches: { select: { nicheId: true } },
       campaigns: { include: { campaign: { select: { id: true, name: true, status: true } } } },
       history: { orderBy: { occurredAt: "desc" }, take: 50, include: { campaign: { select: { name: true } } } },
     },

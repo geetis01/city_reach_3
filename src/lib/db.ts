@@ -20,6 +20,12 @@ export const OWNED_MODELS = new Set([
 ]);
 
 /**
+ * Tables with shared rows (ownerId NULL, managed by admins) plus each member's private rows.
+ * Members read shared + their own, and can only change their own.
+ */
+export const SHARED_OR_OWNED_MODELS = new Set(["Niche"]);
+
+/**
  * Link tables without their own owner column. They are scoped through a parent that has one,
  * and every id they point at must belong to the member.
  */
@@ -31,6 +37,7 @@ const CHILD_MODELS: Record<string, { parent: string; parentModel: string; refs: 
   CampaignCity: { parent: "campaign", parentModel: "Campaign", refs: { campaignId: "Campaign" } },
   PostImage: { parent: "post", parentModel: "Post", refs: { postId: "Post", assetId: "MediaAsset" } },
   RegionCity: { parent: "region", parentModel: "Region", refs: { regionId: "Region" } },
+  OpportunityNiche: { parent: "opportunity", parentModel: "Opportunity", refs: { opportunityId: "Opportunity", nicheId: "Niche" } },
 };
 
 /** Foreign keys on member-owned tables that point at other member-owned tables. */
@@ -159,7 +166,8 @@ async function assertRefsOwned(refs: Record<string, string>, operation: string, 
   }
   for (const [model, ids] of wanted) {
     const delegate = (rawPrisma as unknown as Record<string, { count: (a: unknown) => Promise<number> }>)[model.charAt(0).toLowerCase() + model.slice(1)];
-    const n = await delegate.count({ where: { id: { in: [...ids] }, ownerId } });
+    const visible = SHARED_OR_OWNED_MODELS.has(model) ? { OR: [{ ownerId }, { ownerId: null }] } : { ownerId };
+    const n = await delegate.count({ where: { id: { in: [...ids] }, ...visible } });
     if (n !== ids.size) throw new Error("Not found");
   }
 }
@@ -179,7 +187,8 @@ export const prisma = rawPrisma.$extends({
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
         const child = CHILD_MODELS[model];
-        if (!OWNED_MODELS.has(model) && !child) return query(args);
+        const shared = SHARED_OR_OWNED_MODELS.has(model);
+        if (!OWNED_MODELS.has(model) && !child && !shared) return query(args);
         const scope = await currentScope(model);
         if ("unscoped" in scope) return query(args);
         const ownerId = scope.ownerId;
@@ -190,6 +199,13 @@ export const prisma = rawPrisma.$extends({
           // Reads, updates and deletes only see rows whose parent belongs to the member.
           const scoped: Args = { ...a, where: { ...(a.where ?? {}), [child.parent]: { ownerId } } };
           return query(scoped as typeof args);
+        }
+        if (shared && ["findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany", "count", "aggregate", "groupBy"].includes(operation)) {
+          // Reads: shared rows plus the member's own.
+          // Added as an extra AND condition so findUnique keeps its unique field at the top level.
+          const w = (a.where ?? {}) as Record<string, unknown>;
+          const and = Array.isArray(w.AND) ? w.AND : w.AND ? [w.AND] : [];
+          return query({ ...a, where: { ...w, AND: [...and, { OR: [{ ownerId }, { ownerId: null }] }] } } as typeof args);
         }
         if (WRITE_OPS.has(operation) && OWNED_REFS[model]) await assertRefsOwned(OWNED_REFS[model], operation, a, ownerId);
         return query(scopeArgs(operation, a, ownerId) as typeof args);

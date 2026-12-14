@@ -1,10 +1,17 @@
 import "server-only";
 import { prisma } from "./db";
+import { getRefData } from "./refdata";
 import type { CampaignCtx, CityCtx, BrandCtx } from "@/app/(app)/post-builder/post-editor";
+
+/** Cities used for previews: the member's own cities and their default state's, not every US city. */
+async function relevantCityList() {
+  const ref = await getRefData();
+  return prisma.city.findMany({ where: { id: { in: ref.cities.map((c) => c.id) } }, orderBy: { name: "asc" }, include: { state: true, county: true } });
+}
 
 export async function postContext() {
   const [cities, campaigns, brands] = await Promise.all([
-    prisma.city.findMany({ orderBy: { name: "asc" }, include: { state: true, county: true } }),
+    relevantCityList(),
     prisma.campaign.findMany({ where: { status: { not: "ARCHIVED" } }, orderBy: { name: "asc" }, include: { cities: { select: { cityId: true } } } }),
     prisma.brand.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
   ]);

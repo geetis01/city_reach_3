@@ -84,7 +84,7 @@ describe("Posting queue and history", () => {
     await prisma.campaignOpportunity.create({ data: { campaignId: campaign.id, opportunityId: o.id } });
     const post = await prisma.post.create({ data: { title: "[TEST] tpl", isTemplate: true, body: "Hey {{city}} ({{county}} County, {{state}})! {{offer}} at {{website}}. Price: {{price}}" } });
 
-    const q = await createQueue({ postId: post.id, serviceAdId: null, campaignId: campaign.id, campaignOnly: true, stateIds: [], cityIds: [], type: "", downDirty: false, favorites: false, promoApproved: false, eligibleToday: false, joinedOnly: false, opportunityIds: [] });
+    const q = await createQueue({ postId: post.id, serviceAdId: null, campaignId: campaign.id, campaignOnly: true, stateIds: [], cityIds: [], nicheIds: [], type: "", downDirty: false, favorites: false, promoApproved: false, eligibleToday: false, joinedOnly: false, opportunityIds: [] });
     const items = await prisma.postingQueueItem.findMany({ where: { queueId: q.id } });
     expect(items).toHaveLength(1);
     expect(items[0].renderedContent).toBe("Hey Grayling (Crawford County, Michigan)! a free consult at https://mk.example. Price: {{price}}");
@@ -131,7 +131,7 @@ describe("Posting queue and history", () => {
     const recent = await createOpportunity(base({ name: "[TEST] recent", stateId: g.oh.id }));
     await prisma.opportunity.update({ where: { id: recent.id }, data: { lastPostedAt: new Date(), nextEligibleAt: new Date(Date.now() + 5 * 86400000) } });
     const post = await prisma.post.create({ data: { title: "[TEST] p", body: "Hello {{state}}" } });
-    const q = await createQueue({ postId: post.id, serviceAdId: null, campaignId: null, campaignOnly: false, stateIds: [g.oh.id], cityIds: [], type: "", downDirty: false, favorites: false, promoApproved: false, eligibleToday: true, joinedOnly: false, opportunityIds: [] });
+    const q = await createQueue({ postId: post.id, serviceAdId: null, campaignId: null, campaignOnly: false, stateIds: [g.oh.id], cityIds: [], nicheIds: [], type: "", downDirty: false, favorites: false, promoApproved: false, eligibleToday: true, joinedOnly: false, opportunityIds: [] });
     const ids2 = (await prisma.postingQueueItem.findMany({ where: { queueId: q.id } })).map((i) => i.opportunityId);
     expect(ids2).toContain(fresh.id);
     expect(ids2).not.toContain(archived.id);

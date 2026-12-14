@@ -13,6 +13,7 @@ import type { OppFormValues } from "./form-values";
 import { checkUrlAction } from "@/app/(app)/master-list/actions";
 import { createCityAction } from "@/app/(app)/cities/actions";
 import { useStateCities } from "@/components/use-state-cities";
+import { MultiSelect } from "@/components/multi-select";
 
 type Props = {
   initial: OppFormValues;
@@ -21,6 +22,7 @@ type Props = {
   cities: (Option & { stateId: string })[];
   counties: (Option & { stateId: string })[];
   categories: Option[];
+  niches: Option[];
   submitLabel: string;
 };
 
@@ -36,7 +38,7 @@ function Section({ title, children, desc }: { title: string; children: React.Rea
   );
 }
 
-export function OpportunityForm({ initial, action, states, cities: initialCities, counties, categories, submitLabel }: Props) {
+export function OpportunityForm({ initial, action, states, cities: initialCities, counties, categories, niches, submitLabel }: Props) {
   const router = useRouter();
   const [stateId, setStateId] = useState(initial.stateId);
   const [cityId, setCityId] = useState(initial.cityId);
@@ -77,6 +79,7 @@ export function OpportunityForm({ initial, action, states, cities: initialCities
           <Input id="o-url" name="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.facebook.com/groups/…" />
         </Field>
         <Field label="Category" htmlFor="o-cat"><Combobox id="o-cat" name="categoryId" options={categories} defaultValue={initial.categoryId} emptyLabel="Uncategorized" /></Field>
+        <Field group label="Niches (interests or audiences)" hint="Optional. Add your own on the Niches screen." className="sm:col-span-2 lg:col-span-3"><MultiSelect name="nicheIds" options={niches} defaultValues={initial.nicheIds} height="h-36" /></Field>
         <Field label="Member / follower count" htmlFor="o-mem" hint="Leave empty if not verified.">
           <Input id="o-mem" name="memberCount" inputMode="numeric" defaultValue={initial.memberCount} />
         </Field>

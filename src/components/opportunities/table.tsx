@@ -13,7 +13,7 @@ import { APPROVAL, MEMBERSHIP } from "@/lib/labels";
 import { bulkAction, toggleFavoriteAction } from "@/app/(app)/master-list/actions";
 import { cn } from "@/lib/utils";
 
-type Bulk = { categories: Option[]; states: Option[]; cities: Option[]; campaigns: Option[]; isAdmin?: boolean };
+type Bulk = { categories: Option[]; states: Option[]; cities: Option[]; campaigns: Option[]; niches: Option[]; isAdmin?: boolean };
 
 function SortHeader({ field, label, className }: { field: string; label: string; className?: string }) {
   const sp = useSearchParams();
@@ -55,7 +55,7 @@ export function OpportunityTable({ rows, bulk, timeZone, exportHref }: { rows: O
   });
 
   const valueOptions: Option[] | null =
-    op === "category" ? bulk.categories : op === "state" ? bulk.states : op === "city" ? bulk.cities : op === "campaign" ? bulk.campaigns
+    op === "category" ? bulk.categories : op === "state" ? bulk.states : op === "city" ? bulk.cities : op === "campaign" ? bulk.campaigns : op === "niche" ? bulk.niches
     : op === "joinApproval" || op === "postApproval" ? Object.entries(APPROVAL).map(([k, v]) => ({ value: k, label: v.label })) : null;
 
   return (
@@ -69,6 +69,7 @@ export function OpportunityTable({ rows, bulk, timeZone, exportHref }: { rows: O
             <option value="state">Assign state</option>
             <option value="city">Assign city</option>
             <option value="campaign">Add to campaign</option>
+            <option value="niche">Add a niche</option>
             <option value="favorite">Mark as favorite</option>
             <option value="unfavorite">Remove favorite</option>
             <option value="joinApproval">Update joining approval</option>
@@ -133,6 +134,7 @@ export function OpportunityTable({ rows, bulk, timeZone, exportHref }: { rows: O
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                     <span>{r.type === "GROUP" ? "Group" : "Page"}</span>
                     {r.category ? <span>· {r.category}</span> : null}
+                    {r.niches.map((n) => <Badge key={n} tone="blue">{n}</Badge>)}
                     {r.status === "ARCHIVED" ? <Badge tone="gray">Archived</Badge> : null}
                   </div>
                 </td>

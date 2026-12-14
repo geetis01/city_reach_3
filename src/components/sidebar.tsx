@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Database, Map, Building2, Users, Flag, Zap, Star, PenSquare, Send, Megaphone, Tag,
-  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock,
+  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock, Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -15,6 +15,7 @@ export const NAV = [
   { href: "/my-list", label: "My Groups & Pages", icon: ListChecks },
   { href: "/states", label: "States", icon: Map },
   { href: "/cities", label: "Cities", icon: Building2 },
+  { href: "/niches", label: "Niches", icon: Sparkles },
   { href: "/groups", label: "Facebook Groups", icon: Users },
   { href: "/pages", label: "Facebook Pages", icon: Flag },
   { href: "/discovery", label: "Discovery", icon: Compass },

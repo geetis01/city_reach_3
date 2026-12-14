@@ -18,7 +18,7 @@ export default async function MasterListPage({ searchParams }: { searchParams: P
   const me = await requireOwner();
   const sp = await searchParams;
   const type = sp.type === "GROUP" || sp.type === "PAGE" ? sp.type : undefined;
-  const data = await listMaster(me, { q: sp.q, stateId: sp.state || undefined, type, noApproval: sp.easy === "1", page: Number(sp.page) || 1 });
+  const data = await listMaster(me, { q: sp.q, stateId: sp.state || undefined, nicheId: sp.niche || undefined, type, noApproval: sp.easy === "1", page: Number(sp.page) || 1 });
   const ref = await getRefData();
   const qs = (page: number) => {
     const n = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]);
@@ -28,7 +28,7 @@ export default async function MasterListPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader title="Master List"
-        description="A ready-made list of local Facebook groups and pages, shared with every member. Filter for groups recorded as needing no approval to join or post, then add them to your own list and start posting."
+        description="A ready-made list of local and niche Facebook groups and pages, shared with every member. Filter for groups recorded as needing no approval to join or post, then add them to your own list and start posting."
         actions={data.pro ? <Badge tone="green">Pro access</Badge> : <Badge tone="yellow">Beginner — preview</Badge>} />
       {!data.pro ? (
         <Card className="mb-4 border-amber-500/40 p-4 text-sm">
@@ -42,6 +42,10 @@ export default async function MasterListPage({ searchParams }: { searchParams: P
           <option value="">All states</option>
           {ref.states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
+        <Select name="niche" defaultValue={sp.niche ?? ""} className="w-52" aria-label="Niche">
+          <option value="">All niches</option>
+          {ref.niches.filter((n) => !n.ownerId).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+        </Select>
         <Select name="type" defaultValue={type ?? ""} className="w-36" aria-label="Type">
           <option value="">Groups and pages</option><option value="GROUP">Groups</option><option value="PAGE">Pages</option>
         </Select>
@@ -54,7 +58,7 @@ export default async function MasterListPage({ searchParams }: { searchParams: P
           <MasterTable rows={data.rows.map((r) => ({
             id: r.id, name: r.name, type: r.type, memberCount: r.memberCount,
             place: [r.city?.name, r.county?.name ? countyLabel(r.county.name) : null, r.state.abbreviation ?? r.state.name].filter(Boolean).join(", "),
-            category: r.category?.name ?? null,
+            category: r.category?.name ?? null, niches: r.niches.map((n) => n.niche.name),
             url: r.url ?? null, joinApproval: r.joinApproval ?? null, postApproval: r.postApproval ?? null,
             groupRules: r.groupRules ?? null, minDaysBetweenPosts: r.minDaysBetweenPosts ?? null,
           }))} pro={data.pro} isAdmin={me.isAdmin} supportEmail={SUPPORT_EMAIL} />

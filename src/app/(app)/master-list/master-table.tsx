@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { addToMyListAction, removeFromMasterAction, requestUpgradeAction } from "./master-actions";
 
 type Row = {
-  id: string; name: string; type: "GROUP" | "PAGE"; memberCount: number | null; place: string; category: string | null;
+  id: string; name: string; type: "GROUP" | "PAGE"; memberCount: number | null; place: string; category: string | null; niches: string[];
   url: string | null; joinApproval: keyof typeof APPROVAL | null; postApproval: keyof typeof APPROVAL | null;
   groupRules: string | null; minDaysBetweenPosts: number | null;
 };
@@ -115,7 +115,7 @@ export function MasterTable({ rows, pro, isAdmin, supportEmail }: { rows: Row[];
           <td className={td}>{pro ? <Checkbox aria-label={`Select ${r.name}`} checked={selected} onChange={onSelect} /> : <Lock size={12} className="text-muted" aria-hidden />}</td>
           <td className={td}>
             <button type="button" className="text-left font-medium hover:underline" onClick={pro ? onToggle : () => setLocked(true)}>{r.name}</button>
-            <div className="text-[11px] text-muted">{r.type === "GROUP" ? "Group" : "Page"}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">{r.type === "GROUP" ? "Group" : "Page"}{r.niches.map((n) => <Badge key={n} tone="blue">{n}</Badge>)}</div>
           </td>
           <td className={cn(td, "whitespace-nowrap")}>{r.place}</td>
           <td className={td}>{r.category ?? "—"}</td>

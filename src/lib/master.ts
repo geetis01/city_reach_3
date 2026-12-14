@@ -11,17 +11,18 @@ import { isPro } from "./auth";
 
 export const MASTER_PAGE_SIZE = 50;
 
-export type MasterFilters = { q?: string; stateId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; page?: number };
+export type MasterFilters = { q?: string; stateId?: string; nicheId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; page?: number };
 
 function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
   const and: Prisma.OpportunityWhereInput[] = [{ ownerId: null, status: "ACTIVE" }];
   if (f.stateId) and.push({ stateId: f.stateId });
   if (f.type) and.push({ type: f.type });
+  if (f.nicheId) and.push({ niches: { some: { nicheId: f.nicheId } } });
   if (f.noApproval) and.push({ joinApproval: "NO_APPROVAL", postApproval: "NO_APPROVAL" });
   const q = f.q?.trim();
   if (q) {
     const c = { contains: q, mode: "insensitive" as const };
-    and.push({ OR: [{ name: c }, { city: { name: c } }, { county: { name: c } }, { state: { name: c } }, { category: { name: c } }] });
+    and.push({ OR: [{ name: c }, { city: { name: c } }, { county: { name: c } }, { state: { name: c } }, { category: { name: c } }, { niches: { some: { niche: { name: c, ownerId: null } } } }] });
   }
   return { AND: and };
 }
@@ -31,6 +32,8 @@ const PUBLIC_SELECT = {
   id: true, name: true, type: true, memberCount: true,
   city: { select: { name: true } }, county: { select: { name: true } },
   state: { select: { name: true, abbreviation: true } }, category: { select: { name: true } },
+  // Only shared niches are shown on the Master List.
+  niches: { where: { niche: { ownerId: null } }, select: { niche: { select: { name: true } } } },
 } as const;
 
 /** Extra fields for Pro members and admins. */
@@ -85,7 +88,9 @@ export async function addMasterToMyList(ids: string[]) {
   for (const m of masters) {
     if (have.has(m.normalizedUrl)) continue;
     // `prisma` (member-scoped) sets ownerId to the signed-in member.
-    await prisma.opportunity.create({ data: { ...(pick(m) as Prisma.OpportunityUncheckedCreateInput), sourceMasterId: m.id } });
+    const copy = await prisma.opportunity.create({ data: { ...(pick(m) as Prisma.OpportunityUncheckedCreateInput), sourceMasterId: m.id } });
+    const tags = await rawPrisma.opportunityNiche.findMany({ where: { opportunityId: m.id, niche: { ownerId: null } }, select: { nicheId: true } });
+    if (tags.length) await prisma.opportunityNiche.createMany({ data: tags.map((t) => ({ opportunityId: copy.id, nicheId: t.nicheId })), skipDuplicates: true });
     added++;
   }
   return { added, skipped: masters.length - added };
@@ -99,13 +104,19 @@ export async function publishToMaster(ids: string[]) {
   for (const o of own) {
     const data = pick(o) as Prisma.OpportunityUncheckedCreateInput;
     const existing = await rawPrisma.opportunity.findFirst({ where: { ownerId: null, normalizedUrl: o.normalizedUrl } });
+    let masterId: string;
     if (existing) {
       await rawPrisma.opportunity.update({ where: { id: existing.id }, data: { ...data, status: "ACTIVE" } });
+      masterId = existing.id;
       updated++;
     } else {
-      await rawPrisma.opportunity.create({ data: { ...data, ownerId: null } });
+      masterId = (await rawPrisma.opportunity.create({ data: { ...data, ownerId: null } })).id;
       created++;
     }
+    // Copy only shared niches: private niches are invisible to other members.
+    const tags = await rawPrisma.opportunityNiche.findMany({ where: { opportunityId: o.id, niche: { ownerId: null } }, select: { nicheId: true } });
+    await rawPrisma.opportunityNiche.deleteMany({ where: { opportunityId: masterId } });
+    if (tags.length) await rawPrisma.opportunityNiche.createMany({ data: tags.map((t) => ({ opportunityId: masterId, nicheId: t.nicheId })) });
   }
   return { created, updated };
 }

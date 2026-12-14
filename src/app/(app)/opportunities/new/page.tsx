@@ -16,6 +16,7 @@ export default async function NewOpportunityPage({ searchParams }: { searchParam
   const initial = {
     ...EMPTY_OPP, type: sp.type === "PAGE" ? "PAGE" as const : "GROUP" as const, stateId, cityId,
     url: sp.url ?? "", name: sp.name ?? "", categoryId: sp.category ?? "",
+    nicheIds: sp.niche ? [sp.niche] : [],
   };
   return (
     <>

@@ -300,6 +300,7 @@ model Opportunity {
   updatedAt            DateTime         @updatedAt
 
   campaigns            CampaignOpportunity[]
+  niches               OpportunityNiche[]
   queueItems           PostingQueueItem[]
   history              PostingHistory[]
 
@@ -316,6 +317,29 @@ model Opportunity {
   @@index([membershipStatus])
   @@index([nextEligibleAt])
   @@index([name])
+}
+
+/// An interest or audience (e.g. "Dog lovers"). ownerId NULL = shared by everyone (admins manage);
+/// otherwise a member's private niche.
+model Niche {
+  id            String             @id @default(cuid())
+  ownerId       String?
+  name          String
+  createdAt     DateTime           @default(now())
+  opportunities OpportunityNiche[]
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model OpportunityNiche {
+  opportunityId String
+  nicheId       String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  niche         Niche       @relation(fields: [nicheId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, nicheId])
+  @@index([nicheId])
 }
 
 // ───────────────────────────── Brands, media, content ─────────────────────────────

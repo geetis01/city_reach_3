@@ -60,10 +60,26 @@ async function main() {
   check("master row not in member list", (await runAsOwner(a.id, () => prisma.opportunity.count())) === 1);
   await rejects("second master row with same URL is refused", () => rawPrisma.opportunity.create({ data: { ...base, name: "dup", ownerId: null } }));
 
+  // Niches: shared ones visible to all, private ones only to their owner
+  const sharedNiche = await rawPrisma.niche.findFirstOrThrow({ where: { ownerId: null } });
+  const nicheA = await runAsOwner(a.id, () => prisma.niche.create({ data: { name: "Alice niche" } }));
+  check("private niche gets owner", nicheA.ownerId === a.id);
+  const sharedCount = await rawPrisma.niche.count({ where: { ownerId: null } });
+  check("Bob sees shared niches only", (await runAsOwner(b.id, () => prisma.niche.count())) === sharedCount);
+  check("Alice sees shared + her own", (await runAsOwner(a.id, () => prisma.niche.count())) === sharedCount + 1);
+  check("Bob findUnique on Alice's niche returns null", (await runAsOwner(b.id, () => prisma.niche.findUnique({ where: { id: nicheA.id } }))) === null);
+  check("Bob findUnique on a shared niche works", (await runAsOwner(b.id, () => prisma.niche.findUnique({ where: { id: sharedNiche.id } })))?.id === sharedNiche.id);
+  await rejects("Bob cannot rename a shared niche", () => runAsOwner(b.id, () => prisma.niche.update({ where: { id: sharedNiche.id }, data: { name: "x" } })));
+  await runAsOwner(b.id, () => prisma.opportunityNiche.create({ data: { opportunityId: ob.id, nicheId: sharedNiche.id } }));
+  check("Bob can tag his group with a shared niche", true);
+  await rejects("Bob cannot tag with Alice's private niche", () => runAsOwner(b.id, () => prisma.opportunityNiche.create({ data: { opportunityId: ob.id, nicheId: nicheA.id } })));
+  await rejects("Alice cannot tag Bob's group", () => runAsOwner(a.id, () => prisma.opportunityNiche.create({ data: { opportunityId: ob.id, nicheId: nicheA.id } })));
+  check("Alice cannot see Bob's niche tags", (await runAsOwner(a.id, () => prisma.opportunityNiche.count())) === 0);
+
   // No member = refuse
   await rejects("query without a member is refused", () => prisma.opportunity.findMany());
   check("unscoped admin sees all", (await runUnscoped(() => prisma.opportunity.count())) === 3);
-  check("shared tables unaffected", (await runAsOwner(a.id, () => prisma.state.count())) === 51);
+  check("shared tables unaffected", (await runAsOwner(a.id, () => prisma.state.count())) === (await rawPrisma.state.count()));
 
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
   await rawPrisma.$disconnect();

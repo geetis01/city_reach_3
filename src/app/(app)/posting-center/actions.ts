@@ -18,6 +18,7 @@ function setupFrom(fd: FormData) {
     campaignId: String(fd.get("campaignId") ?? ""),
     stateIds: fd.getAll("stateIds").map(String).filter(Boolean),
     cityIds: fd.getAll("cityIds").map(String).filter(Boolean),
+    nicheIds: fd.getAll("nicheIds").map(String).filter(Boolean),
     type: String(fd.get("type") ?? ""),
     downDirty: b("downDirty"), favorites: b("favorites"), promoApproved: b("promoApproved"),
     eligibleToday: b("eligibleToday"), joinedOnly: b("joinedOnly"), campaignOnly: b("campaignOnly"),
