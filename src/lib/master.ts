@@ -11,7 +11,7 @@ import { isPro } from "./auth";
 
 export const MASTER_PAGE_SIZE = 50;
 
-export type MasterFilters = { q?: string; stateId?: string; nicheId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; page?: number };
+export type MasterFilters = { q?: string; stateId?: string; nicheId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; nicheOnly?: boolean; page?: number };
 
 function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
   const and: Prisma.OpportunityWhereInput[] = [{ ownerId: null, status: "ACTIVE" }];
@@ -19,6 +19,7 @@ function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
   if (f.type) and.push({ type: f.type });
   if (f.nicheId) and.push({ niches: { some: { nicheId: f.nicheId } } });
   if (f.noApproval) and.push({ joinApproval: "NO_APPROVAL", postApproval: "NO_APPROVAL" });
+  if (f.nicheOnly) and.push({ niches: { some: { niche: { ownerId: null } } } });
   const q = f.q?.trim();
   if (q) {
     const c = { contains: q, mode: "insensitive" as const };
@@ -60,6 +61,23 @@ export async function listMaster(user: Pick<User, "level" | "isAdmin">, f: Maste
     }),
   ]);
   return { total, page, pages: Math.max(1, Math.ceil(total / MASTER_PAGE_SIZE)), pro, rows: rows as (MasterRowPublic & Partial<MasterRowPro>)[] };
+}
+
+/**
+ * Niche Down & Dirty: how many Master List entries each niche has that need no approval to join or post.
+ * Counts only, so it is safe to show every member.
+ */
+export async function nicheDownDirtyCounts(f: Pick<MasterFilters, "stateId" | "type"> = {}) {
+  const rows = await rawPrisma.opportunityNiche.groupBy({
+    by: ["nicheId"],
+    where: { niche: { ownerId: null }, opportunity: masterWhere({ ...f, noApproval: true }) },
+    _count: { _all: true },
+  });
+  const niches = await rawPrisma.niche.findMany({ where: { id: { in: rows.map((r) => r.nicheId) } }, select: { id: true, name: true } });
+  const name = new Map(niches.map((n) => [n.id, n.name]));
+  return rows
+    .map((r) => ({ id: r.nicheId, name: name.get(r.nicheId) ?? "", count: r._count._all }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export async function masterCount() {

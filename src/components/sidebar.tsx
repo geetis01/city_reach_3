@@ -20,6 +20,7 @@ export const NAV = [
   { href: "/pages", label: "Facebook Pages", icon: Flag },
   { href: "/discovery", label: "Discovery", icon: Compass },
   { href: "/down-and-dirty", label: "Down & Dirty", icon: Zap },
+  { href: "/niche-down-and-dirty", label: "Niche Down & Dirty", icon: Zap, pro: true },
   { href: "/favorites", label: "Favorites", icon: Star },
   { href: "/post-builder", label: "Post Builder", icon: PenSquare },
   { href: "/posting-center", label: "Posting Center", icon: Send },

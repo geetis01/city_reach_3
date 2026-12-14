@@ -319,12 +319,14 @@ model Opportunity {
   @@index([name])
 }
 
-/// An interest or audience (e.g. "Dog lovers"). ownerId NULL = shared by everyone (admins manage);
-/// otherwise a member's private niche.
+/// An interest or audience (e.g. "Dog lovers"). ownerId NULL = on the shared niche list (members add, admins tidy up).
+/// A non-null ownerId (a private niche) is still supported by the data layer but no longer created by the app.
 model Niche {
   id            String             @id @default(cuid())
   ownerId       String?
   name          String
+  /// The member who added a shared niche (null for the starter niches).
+  createdById   String?
   createdAt     DateTime           @default(now())
   opportunities OpportunityNiche[]
 
