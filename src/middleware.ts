@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/signup", "/verify", "/forgot", "/reset", "/terms", "/privacy", "/api/health"];
+const PUBLIC = ["/login", "/setup-admin", "/signup", "/verify", "/forgot", "/reset", "/terms", "/privacy", "/api/health"];
 
 /** First line of defence only. Every page/action also validates the session in the database. */
 export function middleware(req: NextRequest) {
