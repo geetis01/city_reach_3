@@ -7,7 +7,7 @@ import { sha256 } from "./auth";
 import type { EmailTokenKind } from "@/generated/prisma/client";
 
 /**
- * Email sending through SMTP. For a Google account:
+ * Email sending through SMTP (SSL on port 465), for example a cPanel mailbox:
   *   SMTP_HOST=mail.example.com  SMTP_PORT=465 (SSL)  SMTP_USER=<mailbox address>
   *   SMTP_PASSWORD=<mailbox password>  EMAIL_FROM="City Reach <mailbox address>"
  */

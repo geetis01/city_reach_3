@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/table";
 import { MemberActions } from "./member-actions";
 import { InviteForm } from "./invite-form";
+import { TestEmailForm } from "./test-email-form";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -63,6 +64,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {stat("Opted in to emails", consent)}
         {stat("Master List entries", master, "/master-list")}
       </div>
+      <Card className="mb-4">
+        <CardHeader title="Test email" description={`Check that City Reach can send email. Sends from ${process.env.EMAIL_FROM ?? process.env.SMTP_USER ?? "the SMTP mailbox"} through ${process.env.SMTP_HOST ?? "(no SMTP server set)"}.`} />
+        <TestEmailForm defaultTo={me.email ?? ""} />
+      </Card>
       <Card className="mb-4">
         <CardHeader title="Invite a member" description="They get an email with a link to choose their own password. You never see or set it." />
         <InviteForm />
