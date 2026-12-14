@@ -15,7 +15,8 @@ export function SignupForm() {
       </div>
       <div>
         <label htmlFor="username" className={authLabel}>Username</label>
-        <input id="username" name="username" autoComplete="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9._\-]{3,30}" className={authInput} />
+        <input id="username" name="username" autoComplete="username" required maxLength={200} aria-describedby="username-hint" className={authInput} />
+        <p id="username-hint" className="mt-1 text-xs text-[#8b97ab]">A short name to sign in with, like kelly or kelly.d (letters, numbers, dots, dashes). If you type your email, we&apos;ll use the part before the @.</p>
       </div>
       <div>
         <label htmlFor="email" className={authLabel}>Email</label>

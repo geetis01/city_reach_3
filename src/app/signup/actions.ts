@@ -10,8 +10,10 @@ import type { ActionResult } from "@/lib/action";
 
 const Signup = z.object({
   name: z.string().trim().min(1, "Enter your name").max(100),
+  // Forgiving: an email typed here becomes the part before the @; spaces and other symbols are dropped.
   username: z.string().trim().toLowerCase()
-    .regex(/^[a-z0-9._-]{3,30}$/, "Username: 3–30 letters, numbers, dots, dashes or underscores"),
+    .transform((u) => (u.includes("@") ? u.split("@")[0] : u).replace(/\s+/g, "").replace(/[^a-z0-9._-]/g, "").slice(0, 30))
+    .pipe(z.string().regex(/^[a-z0-9._-]{3,30}$/, "Username: use at least 3 letters or numbers (dots, dashes and underscores are fine too).")),
   email: z.string().trim().toLowerCase().email("Enter a valid email address").max(200),
   password: z.string().max(200),
   confirm: z.string().max(200),
@@ -36,7 +38,7 @@ export async function signupAction(_: ActionResult | null, fd: FormData): Promis
     return { ok: false, error: "An account with this email already exists. Sign in, or use “Forgot password?”." };
   }
   if (await prisma.user.findUnique({ where: { username: d.username } })) {
-    return { ok: false, error: "That username is taken. Please choose another." };
+    return { ok: false, error: `The username "${d.username}" is taken. Please choose another.` };
   }
   const user = await prisma.user.create({
     data: {
@@ -53,5 +55,5 @@ export async function signupAction(_: ActionResult | null, fd: FormData): Promis
   } catch {
     return { ok: true, message: `Your account was created, but the confirmation email could not be sent. Try signing in later to get a new link, or contact ${SUPPORT_EMAIL}.` };
   }
-  return { ok: true, message: `Almost done! We sent a confirmation link to ${d.email}. Open it to activate your account (check your spam folder too).` };
+  return { ok: true, message: `Almost done! Your username is ${user.username}. We sent a confirmation link to ${d.email}. Open it to activate your account (check your spam folder too).` };
 }
