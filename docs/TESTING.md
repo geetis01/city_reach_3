@@ -1,5 +1,11 @@
 # Testing — City Reach 2.0.0
 
+> **City Reach 3 note (2026-12-14):** member isolation is checked by `npm run test:isolation` (run against an empty test
+> database; 23 checks). The older integration tests in `tests/integration.test.ts` were written for the single-owner
+> version (they expect the MK starter brands and service ads) and need updating before they pass. Set
+> `CITY_REACH_TEST_OWNER` to a test member's id when running them.
+
+
 Test date: December 13, 2026. Environment: Node.js 22, PostgreSQL 16, Google Chrome (headless), production build (`next build` + `next start`).
 
 ## How to run

@@ -47,13 +47,16 @@ const OWNED_REFS: Record<string, Record<string, string>> = {
 type Scope = { ownerId: string } | { unscoped: true };
 const scopeStore = new AsyncLocalStorage<Scope>();
 
-/** Run `fn` with every member-owned query limited to `ownerId`. */
-export function runAsOwner<T>(ownerId: string, fn: () => T): T {
-  return scopeStore.run({ ownerId }, fn);
+/**
+ * Run `fn` with every member-owned query limited to `ownerId`.
+ * The result is awaited inside the scope, because Prisma queries only run when awaited.
+ */
+export function runAsOwner<T>(ownerId: string, fn: () => T | Promise<T>): Promise<T> {
+  return scopeStore.run({ ownerId }, async () => await fn());
 }
 /** Run `fn` with no member scoping. Admin and maintenance code only. */
-export function runUnscoped<T>(fn: () => T): T {
-  return scopeStore.run({ unscoped: true }, fn);
+export function runUnscoped<T>(fn: () => T | Promise<T>): Promise<T> {
+  return scopeStore.run({ unscoped: true }, async () => await fn());
 }
 /** Set the member scope for the rest of the current request. Called by requireOwner(). */
 export function enterOwnerScope(ownerId: string) {
@@ -75,6 +78,8 @@ async function currentScope(model: string): Promise<Scope> {
   } catch {
     id = null;
   }
+  // Automated tests only: vitest sets CITY_REACH_TEST_OWNER (never set in production).
+  if (!id && process.env.VITEST && process.env.CITY_REACH_TEST_OWNER) id = process.env.CITY_REACH_TEST_OWNER;
   if (!id) throw new Error(`Refusing to query ${model} without a signed-in member`);
   return { ownerId: id };
 }

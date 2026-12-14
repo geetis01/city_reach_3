@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma, type Db } from "./db";
+import { prisma } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const ACTIONS = {
@@ -24,13 +24,16 @@ export const ACTIONS = {
   MEMBER_ADMIN: "member.admin",
 } as const;
 
+/** Anything that can write an activity row: the member-scoped client, a transaction, or the raw client. */
+export type ActivityWriter = { activityLog: { create: (args: { data: Prisma.ActivityLogUncheckedCreateInput }) => Promise<unknown> } };
+
 export async function logActivity(
   action: string,
   entityType: string,
   entityId: string | null,
   summary: string,
   details?: Prisma.InputJsonValue,
-  tx: Pick<Db, "activityLog"> = prisma,
+  tx: ActivityWriter = prisma,
 ) {
   await tx.activityLog.create({ data: { action, entityType, entityId, summary, details } });
 }

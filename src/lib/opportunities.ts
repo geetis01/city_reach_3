@@ -1,10 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { prisma, type Db } from "./db";
+import { prisma } from "./db";
 import { normalizeFacebookUrl, FacebookUrlError } from "./url";
 import { computeNextEligible } from "./eligibility";
 import { getSettings } from "./settings";
-import { logActivity, ACTIONS } from "./activity";
+import { logActivity, ACTIONS, type ActivityWriter } from "./activity";
 import type { Opportunity, Prisma } from "@/generated/prisma/client";
 import { APPROVAL, MEMBERSHIP } from "./labels";
 
@@ -192,7 +192,7 @@ const TRACKED: (keyof Opportunity)[] = [
   "postingFrequencyNote", "groupRules", "lastVerifiedAt", "isFavorite", "notes", "metaPageId",
 ];
 
-export async function logChanges(before: Opportunity, after: Opportunity, tx: Pick<Db, "activityLog"> = prisma) {
+export async function logChanges(before: Opportunity, after: Opportunity, tx: ActivityWriter = prisma) {
   const label = `"${after.name}"`;
   if (before.joinApproval !== after.joinApproval || before.postApproval !== after.postApproval) {
     await logActivity(ACTIONS.APPROVAL_CHANGED, "opportunity", after.id,

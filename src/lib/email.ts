@@ -1,5 +1,5 @@
 import "server-only";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { headers } from "next/headers";
 import { randomBytes } from "crypto";
 import { rawPrisma as prisma } from "./db";
@@ -15,7 +15,7 @@ export function emailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 }
 
-let transport: nodemailer.Transporter | null = null;
+let transport: Transporter | null = null;
 function getTransport() {
   if (!emailConfigured()) throw new Error("Email sending is not set up yet (SMTP settings missing).");
   const port = Number(process.env.SMTP_PORT ?? 465);

@@ -15,6 +15,7 @@
     "set-password": "tsx scripts/set-password.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:isolation": "tsx scripts/isolation-check.ts",
     "backup:create": "tsx --conditions=react-server scripts/backup-cli.ts create",
     "backup:restore": "tsx --conditions=react-server scripts/backup-cli.ts restore"
   },

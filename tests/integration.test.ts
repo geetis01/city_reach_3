@@ -243,10 +243,11 @@ describe("Backups", () => {
   });
 
   it("snapshots are pruned to the configured number", async () => {
-    await prisma.appSetting.upsert({ where: { key: "keepBackupSnapshots" }, create: { key: "keepBackupSnapshots", value: 2 }, update: { value: 2 } });
+    const ownerId = process.env.CITY_REACH_TEST_OWNER!;
+    await prisma.appSetting.upsert({ where: { ownerId_key: { ownerId, key: "keepBackupSnapshots" } }, create: { ownerId, key: "keepBackupSnapshots", value: 2 }, update: { value: 2 } });
     for (let i = 0; i < 3; i++) await createSnapshot("MANUAL");
     expect(await prisma.backupRecord.count({ where: { NOT: { data: null } } })).toBe(2);
-    await prisma.appSetting.update({ where: { key: "keepBackupSnapshots" }, data: { value: 10 } });
+    await prisma.appSetting.update({ where: { ownerId_key: { ownerId, key: "keepBackupSnapshots" } }, data: { value: 10 } });
   });
 });
 
