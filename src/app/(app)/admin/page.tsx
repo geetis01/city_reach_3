@@ -11,6 +11,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/table";
 import { MemberActions } from "./member-actions";
+import { InviteForm } from "./invite-form";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -62,6 +63,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {stat("Opted in to emails", consent)}
         {stat("Master List entries", master, "/master-list")}
       </div>
+      <Card className="mb-4">
+        <CardHeader title="Invite a member" description="They get an email with a link to choose their own password. You never see or set it." />
+        <InviteForm />
+      </Card>
       <form className="mb-3 flex flex-wrap items-end gap-2" role="search">
         <Input name="q" defaultValue={q ?? ""} placeholder="Search name, email or username" className="w-64" aria-label="Search members" />
         <Select name="show" defaultValue={show} className="w-48" aria-label="Show">
@@ -93,7 +98,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td className="px-3 py-2 border-b border-border whitespace-nowrap">{fmt(u.createdAt)}</td>
                   <td className="px-3 py-2 border-b border-border whitespace-nowrap">{fmt(u.lastLoginAt)}</td>
                   <td className="px-3 py-2 border-b border-border">
-                    {u.isAdmin ? null : <MemberActions id={u.id} level={u.level} disabled={Boolean(u.disabledAt)} verified={Boolean(u.emailVerifiedAt)} self={u.id === me.id} />}
+                    {u.isAdmin ? null : <MemberActions id={u.id} name={u.name ?? u.username} level={u.level} disabled={Boolean(u.disabledAt)} verified={Boolean(u.emailVerifiedAt)} self={u.id === me.id} />}
                   </td>
                 </tr>
               ))}</tbody>

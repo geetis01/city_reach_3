@@ -50,11 +50,11 @@ export async function appUrl() {
 const TTL_MS: Record<EmailTokenKind, number> = { VERIFY: 24 * 3600_000, RESET: 3600_000 };
 
 /** Create a single-use token; only its hash is stored. Earlier unused tokens of the same kind stop working. */
-export async function createEmailToken(userId: string, kind: EmailTokenKind) {
+export async function createEmailToken(userId: string, kind: EmailTokenKind, ttlMs = TTL_MS[kind]) {
   const token = randomBytes(32).toString("base64url");
   await prisma.emailToken.updateMany({ where: { userId, kind, usedAt: null }, data: { usedAt: new Date() } });
   await prisma.emailToken.create({
-    data: { userId, kind, tokenHash: sha256(token), expiresAt: new Date(Date.now() + TTL_MS[kind]) },
+    data: { userId, kind, tokenHash: sha256(token), expiresAt: new Date(Date.now() + ttlMs) },
   });
   return token;
 }
@@ -99,5 +99,18 @@ export async function sendPasswordResetEmail(user: { id: string; email: string; 
     subject: "Reset your City Reach password",
     text: `Someone asked to reset the password for City Reach username ${user.username}.\n\nChoose a new password here:\n\n${link}\n\nThis link works once and expires in 1 hour. If you didn't ask for this, ignore this email; your password stays the same.\n`,
     html: `<p>Someone asked to reset the password for City Reach username <strong>${escapeHtml(user.username)}</strong>.</p><p><a href="${escapeHtml(link)}">Choose a new password</a></p><p>This link works once and expires in 1 hour. If you didn't ask for this, ignore this email; your password stays the same.</p>`,
+  });
+}
+
+/** Invitation from an admin: the member chooses their own password from the link (valid 7 days). */
+export async function sendInviteEmail(user: { id: string; email: string; username: string; name: string | null }) {
+  const token = await createEmailToken(user.id, "RESET", 7 * 24 * 3600_000);
+  const link = `${await appUrl()}/reset?token=${encodeURIComponent(token)}&invite=1`;
+  const hi = user.name ? `Hi ${user.name},` : "Hi,";
+  await sendEmail({
+    to: user.email,
+    subject: "You're invited to City Reach",
+    text: `${hi}\n\nYou've been invited to City Reach, a free tool for organizing local Facebook groups and pages and planning your posts.\n\nChoose your password to activate your account:\n\n${link}\n\nYour sign-in details:\nUsername: ${user.username}\nEmail: ${user.email}\nPassword: the one you choose from the link above.\n\nThis link works once and expires in 7 days.\n`,
+    html: `<p>${escapeHtml(hi)}</p><p>You've been invited to City Reach, a free tool for organizing local Facebook groups and pages and planning your posts.</p><p><a href="${escapeHtml(link)}">Choose my password</a></p><p><strong>Your sign-in details</strong><br>Username: ${escapeHtml(user.username)}<br>Email: ${escapeHtml(user.email)}<br>Password: the one you choose from the link above.</p><p>This link works once and expires in 7 days.</p>`,
   });
 }

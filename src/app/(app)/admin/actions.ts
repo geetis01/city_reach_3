@@ -54,3 +54,73 @@ export async function resendVerificationAction(id: string): Promise<ActionResult
   }
   return ok(`Sent a new confirmation link to ${u.email}.`);
 }
+
+// ───────────── Invite and delete ─────────────
+
+async function uniqueUsername(base: string) {
+  const root = (base.toLowerCase().replace(/[^a-z0-9._-]/g, "") || "member").slice(0, 26).padEnd(3, "0");
+  for (let i = 0; i < 1000; i++) {
+    const u = i ? `${root}${i + 1}` : root;
+    if (!(await prisma.user.findUnique({ where: { username: u } }))) return u;
+  }
+  throw new Error("Could not pick a username");
+}
+
+/** Admin invites a member by email; they choose their own password from the emailed link. */
+export async function inviteMemberAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  if (!emailConfigured()) return fail("Email sending isn't set up yet, so invitations can't be sent. Add SMTP_PASSWORD in Vercel first.");
+  const name = String(fd.get("name") ?? "").trim().slice(0, 100);
+  const email = String(fd.get("email") ?? "").trim().toLowerCase().slice(0, 200);
+  const level = fd.get("level") === "PRO" ? "PRO" : "BEGINNER";
+  if (!name) return fail("Enter the member's name.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.");
+  if (await prisma.user.findUnique({ where: { email } })) return fail("A member with this email already exists.");
+  const username = await uniqueUsername(email.split("@")[0]);
+  const { randomBytes } = await import("crypto");
+  const { hashPassword } = await import("@/lib/auth");
+  const user = await prisma.user.create({
+    // Unusable random password until the member chooses one from the invitation.
+    data: { name, email, username, level, passwordHash: await hashPassword(randomBytes(32).toString("hex")), termsAcceptedAt: null },
+  });
+  try {
+    const { sendInviteEmail } = await import("@/lib/email");
+    await sendInviteEmail({ id: user.id, email, username, name });
+  } catch (e) {
+    await prisma.user.delete({ where: { id: user.id } });
+    return fail(`The invitation email could not be sent: ${(e as Error).message}`);
+  }
+  await logActivity(ACTIONS.MEMBER_ADMIN, "user", user.id, `Invited ${email} as ${level === "PRO" ? "Pro" : "Beginner"}`);
+  revalidatePath("/admin");
+  return ok(`Invitation sent to ${email} (username ${username}). The link works for 7 days.`);
+}
+
+/** Permanently delete a member and everything they saved. Admin accounts can't be deleted here. */
+export async function deleteMemberAction(id: string, confirmText: string): Promise<ActionResult> {
+  const me = await requireAdmin();
+  if (confirmText.trim().toUpperCase() !== "DELETE") return fail('Type DELETE to confirm.');
+  if (id === me.id) return fail("You can't delete your own account.");
+  const u = await target(id);
+  if (u.isAdmin) return fail("Admin accounts can't be deleted here.");
+  const where = { ownerId: id };
+  await prisma.$transaction(async (tx) => {
+    // Children of these rows are removed by the database's cascade rules.
+    await tx.postingQueue.deleteMany({ where });
+    await tx.postingHistory.deleteMany({ where });
+    await tx.campaign.deleteMany({ where });
+    await tx.post.deleteMany({ where });
+    await tx.serviceAd.deleteMany({ where });
+    await tx.opportunity.deleteMany({ where });
+    await tx.region.deleteMany({ where });
+    await tx.filterPreset.deleteMany({ where });
+    await tx.appSetting.deleteMany({ where });
+    await tx.activityLog.deleteMany({ where });
+    await tx.backupRecord.deleteMany({ where });
+    await tx.brand.deleteMany({ where });
+    await tx.mediaAsset.deleteMany({ where });
+    await tx.user.delete({ where: { id } }); // sessions and email links cascade
+  }, { timeout: 60_000 });
+  await logActivity(ACTIONS.MEMBER_ADMIN, "user", null, `Permanently deleted member ${u.username} (${u.email ?? "no email"}) and their data`);
+  revalidatePath("/admin");
+  return ok(`Deleted ${u.username} and all their data.`);
+}
