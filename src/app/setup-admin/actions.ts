@@ -21,7 +21,9 @@ export async function adminSetupOpen() {
 
 const Input = z.object({
   name: z.string().trim().min(1, "Enter your name").max(100),
-  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, "Username: 3–30 letters, numbers, dots, dashes or underscores"),
+  // Forgiving: an email typed here becomes its part before "@", and spaces or symbols are dropped.
+  username: z.string().transform((v) => v.trim().toLowerCase().split("@")[0].replace(/[^a-z0-9._-]/g, ""))
+    .pipe(z.string().min(3, "Username needs at least 3 letters or numbers").max(30, "Username can be at most 30 characters")),
   password: z.string().max(200),
   confirm: z.string().max(200),
 });
@@ -32,7 +34,7 @@ export async function setupAdminAction(_: ActionResult | null, fd: FormData): Pr
   if (!(await adminSetupOpen())) return { ok: false, error: "Admin setup is closed. Sign in on the normal sign-in page." };
   const p = Input.safeParse(Object.fromEntries(fd));
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Please check the form." };
-  if (p.data.password !== p.data.confirm) return { ok: false, error: "The two passwords don't match." };
+  if (p.data.password !== p.data.confirm) return { ok: false, error: "The two password boxes don't match. Type the same password in both." };
   const weak = validatePasswordStrength(p.data.password);
   if (weak) return { ok: false, error: weak };
   const email = (await adminSetupEmail())!;
