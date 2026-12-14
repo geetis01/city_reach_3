@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <li>We do not sell your information or show ads.</li>
       </ul>
       <h2>Who can see your data</h2>
-      <p>Your saved data is private to your account. The site administrator can see member account details (name, username, email, level, sign-up date) to run the service.</p>
+      <p>Your saved data is private to your account. The site administrator can see member account details (name, username, email, level, sign-up date) to run the service. When you claim earned Pro, the administrator also reviews your Down &amp; Dirty groups, and facts about those groups are shared on the Master List as described in the Terms of Use. Your notes, posts and posting history are never shared.</p>
       <h2>Deleting your account</h2>
       <p>Email {SUPPORT_EMAIL} from your account's address to have your account and data deleted.</p>
       <p className="text-xs text-[#8b97ab]">Draft text. Have it reviewed by a lawyer before relying on it.</p>

@@ -1,4 +1,5 @@
 "use server";
+import { autoContribute } from "@/lib/earned-pro";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -16,11 +17,12 @@ function revalidateAll() {
 }
 
 export async function createOpportunityAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  await requireOwner();
+  const me = await requireOwner();
   const parsed = formToOpportunityInput(fd);
   if (!parsed.success) return fail(zodMessage(parsed.error));
   try {
     const o = await createOpportunity(parsed.data);
+    await autoContribute(me, [o.id]);
     revalidateAll();
     return ok(`Saved "${o.name}".`, { id: o.id });
   } catch (e) {
@@ -30,11 +32,12 @@ export async function createOpportunityAction(_: ActionResult | null, fd: FormDa
 }
 
 export async function updateOpportunityAction(id: string, _: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  await requireOwner();
+  const me = await requireOwner();
   const parsed = formToOpportunityInput(fd);
   if (!parsed.success) return fail(zodMessage(parsed.error));
   try {
     const o = await updateOpportunity(id, parsed.data);
+    await autoContribute(me, [o.id]);
     revalidateAll();
     return ok(`Saved changes to "${o.name}".`, { id: o.id });
   } catch (e) {
@@ -73,22 +76,24 @@ const QuickValues: Record<string, string[]> = {
 };
 
 export async function quickUpdateAction(id: string, field: string, value: string): Promise<ActionResult> {
-  await requireOwner();
+  const me = await requireOwner();
   const f = QuickField.safeParse(field);
   if (!f.success || !QuickValues[f.data].includes(value)) return fail("Invalid value");
   const before = await prisma.opportunity.findUnique({ where: { id } });
   if (!before) return fail("Not found");
   const after = await prisma.opportunity.update({ where: { id }, data: { [f.data]: value, lastVerifiedAt: new Date() } });
   await logChanges(before, after);
+  await autoContribute(me, [id]);
   revalidateAll();
   return ok("Updated");
 }
 
 export async function archiveOpportunityAction(id: string, archive: boolean): Promise<ActionResult> {
-  await requireOwner();
+  const me = await requireOwner();
   const o = await prisma.opportunity.update({ where: { id }, data: { status: archive ? "ARCHIVED" : "ACTIVE" } });
   await logActivity(archive ? ACTIONS.OPP_ARCHIVED : ACTIONS.OPP_RESTORED, "opportunity", id,
     `${archive ? "Archived" : "Restored"} "${o.name}"`);
+  if (!archive) await autoContribute(me, [id]);
   revalidateAll();
   return ok(archive ? "Archived" : "Restored");
 }
@@ -183,6 +188,7 @@ export async function bulkAction(input: z.infer<typeof Bulk>): Promise<ActionRes
   if (!["archive", "restore", "joinApproval", "postApproval"].includes(op)) {
     await logActivity(ACTIONS.OPP_EDITED, "opportunity", null, `Bulk: ${summary} on ${ids.length} records`, { ids, op, value });
   }
+  if (op !== "archive" && op !== "favorite" && op !== "unfavorite" && op !== "campaign") await autoContribute(me, ids);
   revalidateAll();
   return ok(`${summary} — ${ids.length} record${ids.length === 1 ? "" : "s"}.`);
 }

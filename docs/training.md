@@ -24,7 +24,21 @@ Every account starts at Beginner, and both levels are free. Pro adds full access
 | Master List: **Add to my groups** (one click, or many at once) | Locked | Yes |
 | Niche Down & Dirty: niche groups needing no approval, with links and Add to my groups | Names only | Yes |
 
-**To upgrade:** click any locked item and choose **Request Pro in the app**, or email the support address shown in the pop-up and on your Settings page. You'll get an email when Pro is switched on.
+### Earn free Pro
+
+Pro is free for members who use City Reach. You earn it by building your Down & Dirty list and sharing it on the Master List.
+
+1. Save groups to **My Groups & Pages** (Discovery helps you find them).
+2. Join each group on Facebook and read its rules.
+3. Set **Joining approval** and **Posting approval** to **No approval** only when you've confirmed it. Those groups appear in **Down & Dirty**.
+4. When your Down & Dirty list reaches the number shown on the **Earn Pro** page (100 to start), tick the box agreeing to share and click **Claim free Pro**.
+5. An admin checks a few of your groups. You get an email when Pro is on, or the reason if something needs fixing first.
+
+Your progress shows on the Dashboard and on the Master List. Only active Facebook groups count, once each; groups marked Not checked never count.
+
+**What gets shared:** each Down & Dirty group's name, Facebook link, place, category, niches, size, approvals and posting rules, now and whenever you add or update Down & Dirty groups. **Never shared:** your membership status, favorites, notes, posts, campaigns and posting history.
+
+**Spot a wrong entry?** Pro members open a Master List entry and click **Report a problem** (for example, it now needs approval or the group was deleted). An admin checks it.
 
 ## The Master List: your fastest start
 
@@ -163,10 +177,21 @@ Admins see two extra screens, **Admin** and **Data & Backups**, and can curate t
 
 ### Members and upgrades
 
-1. Open **Admin**. The cards show verified members, Pro members, waiting Pro requests, members who opted in to emails, and Master List entries.
-2. Click **Pro requests waiting**, or choose **Show: Pro requests**, to see who asked.
+1. Open **Admin**. The cards show verified members, Pro members, waiting Pro claims, members who opted in to emails, and Master List entries.
+2. Click **Pro claims waiting**, or choose **Show: Pro claims**, to see who claimed Pro (see Reviewing Pro claims below).
 3. Click **Make Pro**. The member gets an email saying Pro is on. **Make Beginner** reverses it.
 4. Other actions: **Resend link** for an unconfirmed email, and **Disable** (signs the member out and blocks sign-in) or **Enable**.
+
+### Reviewing Pro claims
+
+1. When a member claims Pro you get an email, and **Pro claims waiting** goes up on the Admin page. Click the member's **Claim: review** badge or name.
+2. The member page lists their Down & Dirty groups, newest checked first, marked **New** or **Already on** the Master List. Open a few on Facebook to check them.
+3. Click **Approve claim** to share their groups on the Master List and turn on Pro. From then on, their new and updated Down & Dirty groups are shared automatically.
+4. Or click **Decline…** and give a reason. The member is emailed the reason and can claim again after fixing it.
+
+Set how many Down & Dirty groups a claim needs in the **Earned Pro** box on the Admin page. If a member's entries are poor, use **Remove their entries** on their member page, and **Make Beginner** to stop automatic sharing.
+
+**Reports:** click **Entries with open reports** on the Admin page. For each entry, check the group, then **Remove from Master List** or **Dismiss**.
 
 ### Downloading the member email list
 

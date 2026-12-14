@@ -1,13 +1,13 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Lock, X } from "lucide-react";
+import { ExternalLink, Flag, Lock, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
 import { APPROVAL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { addToMyListAction, removeFromMasterAction, requestUpgradeAction } from "./master-actions";
+import { addToMyListAction, removeFromMasterAction, reportMasterAction } from "./master-actions";
 
 type Row = {
   id: string; name: string; type: "GROUP" | "PAGE"; memberCount: number | null; place: string; category: string | null; niches: string[];
@@ -18,9 +18,7 @@ type Row = {
 const th = "sticky top-0 z-10 bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted px-3 py-2 border-b border-border whitespace-nowrap";
 const td = "px-3 py-2 border-b border-border align-middle";
 
-function UpgradeDialog({ email, onClose }: { email: string; onClose: () => void }) {
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+function UpgradeDialog({ email, threshold, onClose }: { email: string; threshold: number; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" onClick={onClose}>
       <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -28,14 +26,11 @@ function UpgradeDialog({ email, onClose }: { email: string; onClose: () => void 
           <h2 id="upgrade-title" className="flex items-center gap-2 text-base font-semibold"><Lock size={16} className="text-amber-400" aria-hidden /> Pro feature</h2>
           <button onClick={onClose} aria-label="Close" className="text-muted hover:text-text"><X size={16} /></button>
         </div>
-        <p className="mt-3 text-sm">The Master List is a Pro feature. Pro members get each group&apos;s Facebook link, its posting rules, and one-click &ldquo;Add to my groups&rdquo;.</p>
-        <p className="mt-2 text-sm">Pro is free. To upgrade, contact <a className="text-accent underline" href={`mailto:${email}?subject=City%20Reach%20Pro%20upgrade`}>{email}</a>.</p>
-        {msg ? <p role="status" className="mt-3 text-sm text-emerald-500">{msg}</p> : null}
+        <p className="mt-3 text-sm">Pro members get each group&apos;s Facebook link, its posting rules, and one-click &ldquo;Add to my groups&rdquo;.</p>
+        <p className="mt-2 text-sm"><strong>Pro is free for members who use City Reach.</strong> Confirm {threshold} groups in your Down &amp; Dirty list, share them on the Master List, and claim Pro.</p>
+        <p className="mt-2 text-xs text-muted">Questions? Email <a className="text-accent underline" href={`mailto:${email}?subject=City%20Reach%20Pro`}>{email}</a>.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href={`mailto:${email}?subject=City%20Reach%20Pro%20upgrade`}>Email support</a>
-          <Button variant="secondary" disabled={pending || !!msg} onClick={() => start(async () => { const r = await requestUpgradeAction(); setMsg((r.ok ? r.message : r.error) ?? ""); })}>
-            {pending ? "Sending…" : "Request Pro in the app"}
-          </Button>
+          <a className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-sm font-medium text-white" href="/earn-pro">See my progress</a>
           <Button variant="ghost" onClick={onClose}>Close</Button>
         </div>
       </div>
@@ -43,7 +38,40 @@ function UpgradeDialog({ email, onClose }: { email: string; onClose: () => void 
   );
 }
 
-export function MasterTable({ rows, pro, isAdmin, supportEmail }: { rows: Row[]; pro: boolean; isAdmin: boolean; supportEmail: string }) {
+const REASONS = [
+  ["NEEDS_APPROVAL", "Now needs approval to join or post"],
+  ["BROKEN_LINK", "Group deleted or link doesn't work"],
+  ["NOT_RELEVANT", "Wrong place, niche or not a real group"],
+  ["OTHER", "Something else"],
+] as const;
+
+function ReportForm({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<(typeof REASONS)[number][0]>("NEEDS_APPROVAL");
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  if (msg?.ok) return <p role="status" className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">{msg.text}</p>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1 text-xs text-muted hover:text-accent"><Flag size={12} aria-hidden /> Report a problem</button>;
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2">
+      <label className="text-xs">What&apos;s wrong?
+        <select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)} className="ml-1 h-8 rounded-md border border-border bg-surface px-2 text-xs">
+          {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </label>
+      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Details (optional)" aria-label="Details"
+        className="h-8 min-w-48 flex-1 rounded-md border border-border bg-surface px-2 text-xs" />
+      <Button size="sm" disabled={pending} onClick={() => start(async () => { const r = await reportMasterAction({ id, reason, note }); setMsg({ ok: r.ok, text: (r.ok ? r.message : r.error) ?? "" }); })}>
+        {pending ? "Sending…" : "Send report"}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      {msg && !msg.ok ? <span role="alert" className="text-xs text-red-500">{msg.text}</span> : null}
+    </div>
+  );
+}
+
+export function MasterTable({ rows, pro, isAdmin, supportEmail, proThreshold = 100 }: { rows: Row[]; pro: boolean; isAdmin: boolean; supportEmail: string; proThreshold?: number }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [locked, setLocked] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -67,7 +95,7 @@ export function MasterTable({ rows, pro, isAdmin, supportEmail }: { rows: Row[];
 
   return (
     <div>
-      {locked ? <UpgradeDialog email={supportEmail} onClose={() => setLocked(false)} /> : null}
+      {locked ? <UpgradeDialog email={supportEmail} threshold={proThreshold} onClose={() => setLocked(false)} /> : null}
       {pro && selected.size > 0 ? (
         <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 border-b border-border bg-accent-soft px-3 py-2 text-sm" role="region" aria-label="Selected entries">
           <strong>{selected.size} selected</strong>
@@ -141,6 +169,7 @@ export function MasterTable({ rows, pro, isAdmin, supportEmail }: { rows: Row[];
             <td colSpan={8} className="border-b border-border bg-surface-2/40 px-6 py-3 text-sm">
               <div className="text-xs text-muted">Minimum days between posts: {r.minDaysBetweenPosts ?? "not recorded"}</div>
               <div className="mt-1 whitespace-pre-wrap">{r.groupRules ? r.groupRules : <span className="text-muted">No rules recorded. Read the group&apos;s rules on Facebook before posting.</span>}</div>
+              <ReportForm id={r.id} />
             </td>
           </tr>
         ) : null}

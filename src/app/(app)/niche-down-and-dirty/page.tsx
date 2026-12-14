@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { MasterTable } from "../master-list/master-table";
+import { proProgress } from "@/lib/earned-pro";
+import { ProProgress } from "@/components/pro-progress";
 
 export const metadata = { title: "Niche Down & Dirty" };
 
@@ -24,10 +26,11 @@ export default async function NicheDownDirtyPage({ searchParams }: { searchParam
   const sp = await searchParams;
   const type = sp.type === "GROUP" || sp.type === "PAGE" ? sp.type : undefined;
   const stateId = sp.state || undefined;
-  const [data, counts, ref] = await Promise.all([
+  const [data, counts, ref, progress] = await Promise.all([
     listMaster(me, { q: sp.q, stateId, nicheId: sp.niche || undefined, type, noApproval: true, nicheOnly: true, page: Number(sp.page) || 1 }),
     nicheDownDirtyCounts({ stateId, type }),
     getRefData(),
+    proProgress(me),
   ]);
   const link = (over: Record<string, string | undefined>) => {
     const all: Record<string, string | undefined> = { ...sp, page: undefined, ...over };
@@ -41,11 +44,11 @@ export default async function NicheDownDirtyPage({ searchParams }: { searchParam
         description={<>Niche groups and pages from the Master List where <strong>joining</strong> and <strong>posting</strong> are both recorded as needing <Badge tone="green" dot>No approval</Badge>. Join, and your post can go up straight away.</>}
         actions={data.pro ? <Badge tone="green">Pro access</Badge> : <Badge tone="yellow">Beginner — preview</Badge>} />
       {!data.pro ? (
-        <Card className="mb-4 border-amber-500/40 p-4 text-sm">
-          <strong>Niche Down &amp; Dirty is a Pro list.</strong> Beginners can see which niches have ready-to-post groups and the group names.
-          Facebook links, posting rules and &ldquo;Add to my groups&rdquo; are for Pro members. Pro is free: email{" "}
-          <a className="text-accent underline" href={`mailto:${SUPPORT_EMAIL}?subject=City%20Reach%20Pro%20upgrade`}>{SUPPORT_EMAIL}</a> to upgrade.
-        </Card>
+        <>
+          <p className="mb-2 text-sm"><strong>Niche Down &amp; Dirty is a Pro list.</strong> Beginners see which niches have ready-to-post groups and the group names.
+            Facebook links, posting rules and &ldquo;Add to my groups&rdquo; are for Pro members, and Pro is free for members who build their Down &amp; Dirty list.</p>
+          <ProProgress p={progress} className="mb-4" />
+        </>
       ) : null}
       {counts.length ? (
         <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Niches with ready-to-post groups">
@@ -79,7 +82,7 @@ export default async function NicheDownDirtyPage({ searchParams }: { searchParam
             category: r.category?.name ?? null, niches: r.niches.map((n) => n.niche.name),
             url: r.url ?? null, joinApproval: r.joinApproval ?? null, postApproval: r.postApproval ?? null,
             groupRules: r.groupRules ?? null, minDaysBetweenPosts: r.minDaysBetweenPosts ?? null,
-          }))} pro={data.pro} isAdmin={me.isAdmin} supportEmail={SUPPORT_EMAIL} />
+          }))} pro={data.pro} isAdmin={me.isAdmin} supportEmail={SUPPORT_EMAIL} proThreshold={progress.threshold} />
         ) : (
           <Empty>{me.isAdmin
             ? <>No niche groups qualify yet. Tag groups in <Link className="text-accent underline" href="/my-list">My Groups &amp; Pages</Link> with a niche, record joining and posting as &ldquo;No approval&rdquo;, then publish them to the Master List.</>

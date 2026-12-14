@@ -13,6 +13,8 @@ import { Empty } from "@/components/ui/table";
 import { MemberActions } from "./member-actions";
 import { InviteForm } from "./invite-form";
 import { TestEmailForm } from "./test-email-form";
+import { ThresholdForm } from "./claim-controls";
+import { getProThreshold } from "@/lib/earned-pro";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -36,7 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       show === "disabled" ? { disabledAt: { not: null } } : {},
     ],
   };
-  const [members, total, verified, pro, requests, consent, master] = await Promise.all([
+  const [members, total, verified, pro, requests, consent, master, reports, threshold] = await Promise.all([
     prisma.user.findMany({ where, orderBy: [{ upgradeRequestedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], skip: (page - 1) * PAGE, take: PAGE }),
     prisma.user.count({ where }),
     prisma.user.count({ where: { emailVerifiedAt: { not: null } } }),
@@ -44,6 +46,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     prisma.user.count({ where: { upgradeRequestedAt: { not: null }, level: "BEGINNER", isAdmin: false } }),
     prisma.user.count({ where: { emailVerifiedAt: { not: null }, emailConsent: true } }),
     masterCount(),
+    prisma.masterReport.groupBy({ by: ["opportunityId"], where: { resolvedAt: null } }).then((r) => r.length),
+    getProThreshold(),
   ]);
   const fmt = (d: Date | null) => d ? new Intl.DateTimeFormat("en-US", { timeZone: s.timeZone, month: "short", day: "numeric", year: "numeric" }).format(d) : "—";
   const stat = (label: string, value: number, href?: string) => (
@@ -57,13 +61,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {!emailConfigured() ? (
         <Card className="mb-4 border-amber-500/40 p-4 text-sm"><strong>Email is not set up yet.</strong> Sign-up stays closed until the SMTP settings are added in Vercel (see the setup guide).</Card>
       ) : null}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {stat("Verified members", verified)}
         {stat("Pro members", pro, "/admin?show=pro")}
-        {stat("Pro requests waiting", requests, "/admin?show=requests")}
+        {stat("Pro claims waiting", requests, "/admin?show=requests")}
         {stat("Opted in to emails", consent)}
         {stat("Master List entries", master, "/master-list")}
+        {stat("Entries with open reports", reports, "/admin/reports")}
       </div>
+      <Card className="mb-4">
+        <CardHeader title="Earned Pro" description="Beginners claim free Pro once their Down & Dirty list reaches this many groups and they agree to share them on the Master List. You review each claim." />
+        <ThresholdForm value={threshold} />
+      </Card>
       <Card className="mb-4">
         <CardHeader title="Test email" description={`Check that City Reach can send email. Sends from ${process.env.EMAIL_FROM ?? process.env.SMTP_USER ?? "the SMTP mailbox"} through ${process.env.SMTP_HOST ?? "(no SMTP server set)"}.`} />
         <TestEmailForm defaultTo={me.email ?? ""} />
@@ -75,7 +84,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <form className="mb-3 flex flex-wrap items-end gap-2" role="search">
         <Input name="q" defaultValue={q ?? ""} placeholder="Search name, email or username" className="w-64" aria-label="Search members" />
         <Select name="show" defaultValue={show} className="w-48" aria-label="Show">
-          <option value="all">All members</option><option value="requests">Pro requests</option><option value="pro">Pro</option>
+          <option value="all">All members</option><option value="requests">Pro claims</option><option value="pro">Pro</option>
           <option value="beginner">Beginner</option><option value="unverified">Email not confirmed</option><option value="disabled">Disabled</option>
         </Select>
         <Button type="submit" size="sm">Show</Button>
@@ -92,10 +101,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </tr></thead>
               <tbody>{members.map((u) => (
                 <tr key={u.id} className="hover:bg-surface-2/60 align-top">
-                  <td className="px-3 py-2 border-b border-border"><div className="font-medium">{u.name ?? u.username}</div><div className="text-xs text-muted">@{u.username}</div></td>
+                  <td className="px-3 py-2 border-b border-border"><Link href={`/admin/members/${u.id}`} className="font-medium hover:text-accent hover:underline">{u.name ?? u.username}</Link><div className="text-xs text-muted">@{u.username}</div></td>
                   <td className="px-3 py-2 border-b border-border space-x-1">
                     {u.isAdmin ? <Badge tone="blue">Admin</Badge> : u.level === "PRO" ? <Badge tone="green">Pro</Badge> : <Badge tone="gray">Beginner</Badge>}
-                    {u.upgradeRequestedAt && u.level === "BEGINNER" && !u.isAdmin ? <Badge tone="yellow">Wants Pro</Badge> : null}
+                    {u.upgradeRequestedAt && u.level === "BEGINNER" && !u.isAdmin ? <Link href={`/admin/members/${u.id}`}><Badge tone="yellow">Claim: review</Badge></Link> : null}
+                    {u.proEarnedAt && u.level === "PRO" ? <Badge tone="green">Earned</Badge> : null}
                     {u.disabledAt ? <Badge tone="red">Disabled</Badge> : null}
                   </td>
                   <td className="px-3 py-2 border-b border-border"><div className="break-all">{u.email ?? "—"}</div>

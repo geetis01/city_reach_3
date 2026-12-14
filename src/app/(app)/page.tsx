@@ -7,6 +7,9 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Empty } from "@/components/ui/table";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { requireOwner } from "@/lib/auth";
+import { proProgress } from "@/lib/earned-pro";
+import { ProProgress } from "@/components/pro-progress";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -24,7 +27,9 @@ function Stat({ label, value, href, tone }: { label: string; value: number; href
 }
 
 export default async function Dashboard() {
+  const me = await requireOwner();
   const s = await getSettings();
+  const progress = await proProgress(me);
   const [st, series, recent, openQueues] = await Promise.all([
     dashboardStats(s.timeZone),
     postsByDay(s.timeZone, 30),
@@ -54,6 +59,8 @@ export default async function Dashboard() {
           ))}
         </div>
       </div>
+
+      <ProProgress p={progress} className="mb-4" />
 
       <section aria-label="Database" className="grid gap-2.5 grid-cols-2 sm:grid-cols-4 2xl:grid-cols-8 mb-2.5">
         <Stat label="Total states" value={st.states} href="/states?show=all" />

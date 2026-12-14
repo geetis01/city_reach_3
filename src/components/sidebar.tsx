@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Database, Map, Building2, Users, Flag, Zap, Star, PenSquare, Send, Megaphone, Tag,
-  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock, Sparkles, BookOpen,
+  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock, Sparkles, BookOpen, Award,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -12,6 +12,7 @@ import { Logo } from "./logo";
 export const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/training", label: "Training Guide", icon: BookOpen },
+  { href: "/earn-pro", label: "Earn Pro", icon: Award, beginner: true },
   { href: "/master-list", label: "Master List", icon: Database, pro: true },
   { href: "/my-list", label: "My Groups & Pages", icon: ListChecks },
   { href: "/states", label: "States", icon: Map },
@@ -34,7 +35,7 @@ export const NAV = [
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/admin", label: "Admin", icon: ShieldCheck, admin: true },
   { href: "/backups", label: "Data & Backups", icon: HardDrive, admin: true },
-] as { href: string; label: string; icon: typeof Settings; pro?: boolean; admin?: boolean }[];
+] as { href: string; label: string; icon: typeof Settings; pro?: boolean; admin?: boolean; beginner?: boolean }[];
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
@@ -57,7 +58,7 @@ export function Sidebar({ isAdmin, isPro }: { isAdmin: boolean; isPro: boolean }
 
   const nav = (
     <nav aria-label="Main" className="flex-1 overflow-y-auto py-2">
-      {NAV.filter((n) => !n.admin || isAdmin).map(({ href, label, icon: Icon, pro }) => {
+      {NAV.filter((n) => (!n.admin || isAdmin) && (!n.beginner || !isPro)).map(({ href, label, icon: Icon, pro }) => {
         const active = isActive(pathname, href);
         return (
           <Link key={href} href={href} title={collapsed ? label : undefined} aria-current={active ? "page" : undefined}

@@ -2,6 +2,7 @@ import "server-only";
 import { rawPrisma, prisma } from "./db";
 import type { Prisma, User } from "@/generated/prisma/client";
 import { isPro } from "./auth";
+import { DOWN_AND_DIRTY_WHERE } from "./opportunity-query";
 
 /**
  * The shared Master List: Opportunity rows with ownerId = NULL, curated by admins.
@@ -11,7 +12,7 @@ import { isPro } from "./auth";
 
 export const MASTER_PAGE_SIZE = 50;
 
-export type MasterFilters = { q?: string; stateId?: string; nicheId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; nicheOnly?: boolean; page?: number };
+export type MasterFilters = { q?: string; stateId?: string; nicheId?: string; type?: "GROUP" | "PAGE"; noApproval?: boolean; nicheOnly?: boolean; contributedById?: string; page?: number };
 
 function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
   const and: Prisma.OpportunityWhereInput[] = [{ ownerId: null, status: "ACTIVE" }];
@@ -20,6 +21,7 @@ function masterWhere(f: MasterFilters): Prisma.OpportunityWhereInput {
   if (f.nicheId) and.push({ niches: { some: { nicheId: f.nicheId } } });
   if (f.noApproval) and.push({ joinApproval: "NO_APPROVAL", postApproval: "NO_APPROVAL" });
   if (f.nicheOnly) and.push({ niches: { some: { niche: { ownerId: null } } } });
+  if (f.contributedById) and.push({ contributedById: f.contributedById });
   const q = f.q?.trim();
   if (q) {
     const c = { contains: q, mode: "insensitive" as const };
@@ -85,13 +87,13 @@ export async function masterCount() {
 }
 
 /** Fields copied between a member's list and the Master List. Per-member progress (membership, posts, favorites) is not copied. */
-const COPY_FIELDS = [
+export const COPY_FIELDS = [
   "countryId", "stateId", "countyId", "cityId", "name", "url", "normalizedUrl", "type", "categoryId", "memberCount",
   "joinApproval", "postApproval", "businessPromotions", "affiliatePromotions", "externalLinks", "imagePosts", "videoPosts",
   "allowedPostingDays", "minDaysBetweenPosts", "postingFrequencyNote", "groupRules", "lastVerifiedAt",
 ] as const;
 
-function pick(o: Record<string, unknown>) {
+export function pick(o: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   for (const k of COPY_FIELDS) out[k] = o[k];
   return out;
@@ -128,7 +130,7 @@ export async function publishToMaster(ids: string[]) {
       masterId = existing.id;
       updated++;
     } else {
-      masterId = (await rawPrisma.opportunity.create({ data: { ...data, ownerId: null } })).id;
+      masterId = (await rawPrisma.opportunity.create({ data: { ...data, ownerId: null, contributedById: o.ownerId } })).id;
       created++;
     }
     // Copy only shared niches: private niches are invisible to other members.
@@ -143,4 +145,43 @@ export async function publishToMaster(ids: string[]) {
 export async function removeFromMaster(ids: string[]) {
   const r = await rawPrisma.opportunity.deleteMany({ where: { id: { in: ids }, ownerId: null } });
   return r.count;
+}
+
+
+/**
+ * Earned Pro: share a member's Down & Dirty groups on the Master List.
+ * Only facts about the group are copied (COPY_FIELDS and shared niches), never the member's own progress or notes.
+ * New groups are added with the member as contributor. A group already on the Master List is refreshed only when
+ * the member's copy was checked more recently; it is never overwritten with older information.
+ */
+export async function contributeToMaster(ownerId: string, ids?: string[]) {
+  const own = await rawPrisma.opportunity.findMany({
+    where: { ownerId, status: "ACTIVE", ...DOWN_AND_DIRTY_WHERE, ...(ids ? { id: { in: ids } } : {}) },
+    include: { niches: { where: { niche: { ownerId: null } }, select: { nicheId: true } } },
+  });
+  if (!own.length) return { created: 0, updated: 0, unchanged: 0 };
+  const masters = await rawPrisma.opportunity.findMany({
+    where: { ownerId: null, normalizedUrl: { in: own.map((o) => o.normalizedUrl) } },
+    select: { id: true, normalizedUrl: true, lastVerifiedAt: true },
+  });
+  const byUrl = new Map(masters.map((m) => [m.normalizedUrl, m]));
+  let created = 0, updated = 0, unchanged = 0;
+  for (const o of own) {
+    const data = pick(o) as Prisma.OpportunityUncheckedCreateInput;
+    const m = byUrl.get(o.normalizedUrl);
+    let masterId: string;
+    if (!m) {
+      masterId = (await rawPrisma.opportunity.create({ data: { ...data, ownerId: null, status: "ACTIVE", contributedById: ownerId } })).id;
+      created++;
+    } else {
+      masterId = m.id;
+      const newer = o.lastVerifiedAt && (!m.lastVerifiedAt || o.lastVerifiedAt > m.lastVerifiedAt);
+      if (newer) { await rawPrisma.opportunity.update({ where: { id: m.id }, data: { ...data, status: "ACTIVE" } }); updated++; }
+      else unchanged++;
+    }
+    if (o.niches.length) {
+      await rawPrisma.opportunityNiche.createMany({ data: o.niches.map((n) => ({ opportunityId: masterId, nicheId: n.nicheId })), skipDuplicates: true });
+    }
+  }
+  return { created, updated, unchanged };
 }

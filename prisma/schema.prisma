@@ -113,12 +113,20 @@ model User {
   emailConsent    Boolean      @default(false)
   termsAcceptedAt DateTime?
   disabledAt      DateTime?
+  /// Pro request or earned-Pro claim waiting for an admin (null when none).
   upgradeRequestedAt DateTime?
+  /// Agreed that their Down & Dirty groups are shared on the Master List (earned Pro).
+  shareConsentAt     DateTime?
+  /// Pro earned by contributing Down & Dirty groups (admin approved). Null for Pro granted by hand.
+  proEarnedAt        DateTime?
+  proClaimDeclinedAt DateTime?
+  proClaimNote       String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   lastLoginAt     DateTime?
   sessions        Session[]
   emailTokens     EmailToken[]
+  reports         MasterReport[]
 }
 
 /// Single-use email links (verification, password reset). Only a hash of the token is stored.
@@ -251,6 +259,8 @@ model Opportunity {
   ownerId              String?
   /// For a member's copy of a Master List entry: the entry it was copied from.
   sourceMasterId       String?
+  /// On a Master List entry: the member who contributed it (earned Pro). Null = published by an admin.
+  contributedById      String?
   countryId            String
   country              Country          @relation(fields: [countryId], references: [id], onDelete: Restrict)
   stateId              String
@@ -303,8 +313,10 @@ model Opportunity {
   niches               OpportunityNiche[]
   queueItems           PostingQueueItem[]
   history              PostingHistory[]
+  reports              MasterReport[]
 
   @@unique([ownerId, normalizedUrl])
+  @@index([contributedById])
   @@index([ownerId])
   @@index([stateId])
   @@index([cityId])
@@ -660,4 +672,27 @@ model BackupRecord {
   note         String?
 
   @@index([ownerId])
+}
+
+enum ReportReason {
+  NEEDS_APPROVAL
+  BROKEN_LINK
+  NOT_RELEVANT
+  OTHER
+}
+
+/// A member's report that a Master List entry is wrong. Admins resolve it.
+model MasterReport {
+  id            String       @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  reporterId    String
+  reporter      User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason        ReportReason
+  note          String?
+  createdAt     DateTime     @default(now())
+  resolvedAt    DateTime?
+
+  @@index([opportunityId])
+  @@index([resolvedAt])
 }

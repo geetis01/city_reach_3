@@ -10,8 +10,15 @@ export default function TermsPage() {
       <h2>Your account</h2>
       <ul>
         <li>Give a real email address and keep your password private. You are responsible for activity on your account.</li>
-        <li>Accounts are free. Members start at the Beginner level; Pro access is granted free of charge at our discretion.</li>
+        <li>Accounts are free. Members start at the Beginner level; Pro access is free and granted at our discretion, for example to members who earn it as described below.</li>
         <li>We may suspend or close accounts that break these terms or misuse the service.</li>
+      </ul>
+      <h2>Earned Pro and sharing on the Master List</h2>
+      <ul>
+        <li>Members can claim free Pro once their Down &amp; Dirty list reaches the number of groups shown in the app. We review each claim and may approve or decline it.</li>
+        <li>By claiming Pro you agree that facts about your Down &amp; Dirty groups (name, Facebook link, place, category, niches, size, join and post approval, and posting rules) are shared on the Master List with other members, now and as you add or update Down &amp; Dirty groups.</li>
+        <li>Your membership status, favorites, notes, posts, campaigns and posting history are never shared. Entries you shared stay on the Master List if you remove them from your own list; ask us if you want them removed.</li>
+        <li>We may edit or remove Master List entries, and may return an account to Beginner if its shared groups are inaccurate.</li>
       </ul>
       <h2>Using Facebook responsibly</h2>
       <ul>

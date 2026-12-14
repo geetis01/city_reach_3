@@ -1,4 +1,5 @@
 "use server";
+import { autoContribute } from "@/lib/earned-pro";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
@@ -24,13 +25,14 @@ export async function validateImportAction(rows: MappedRow[], updateExisting: bo
 }
 
 export async function commitImportAction(rows: MappedRow[], updateExisting: boolean, filename: string, confirmed: boolean): Promise<ActionResult> {
-  await requireOwner();
+  const me = await requireOwner();
   if (!confirmed) return fail("Confirm the import first.");
   if (!(await rateLimit("import", 20, 3600))) return fail("Too many imports in the last hour. Try again later.");
   const p = Rows.safeParse(rows);
   if (!p.success) return fail("Rows could not be read.");
   try {
     const { summary } = await commitImport(p.data as MappedRow[], { updateExisting, filename: filename.slice(0, 200) || "upload" });
+    await autoContribute(me);
     revalidatePath("/", "layout");
     return ok("Import complete", { data: summary });
   } catch (e) {
