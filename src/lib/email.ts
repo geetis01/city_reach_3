@@ -29,13 +29,16 @@ function getTransport() {
 }
 
 export async function sendEmail(msg: { to: string; subject: string; text: string; html?: string }) {
-  await getTransport().sendMail({
+  const info = await getTransport().sendMail({
     from: process.env.EMAIL_FROM ?? `City Reach <${process.env.SMTP_USER}>`,
     to: msg.to,
     subject: msg.subject,
     text: msg.text,
     html: msg.html,
   });
+  // The mail server's reply, e.g. "250 OK id=1abc-..." — the id can be looked up in cPanel's Track Delivery.
+  console.log("[email]", JSON.stringify({ to: msg.to, subject: msg.subject, accepted: info.accepted, rejected: info.rejected, response: info.response, messageId: info.messageId }));
+  return info;
 }
 
 /** The site's own address, for links in emails. */

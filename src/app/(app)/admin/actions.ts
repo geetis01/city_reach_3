@@ -133,17 +133,20 @@ export async function sendTestEmailAction(_: ActionResult | null, fd: FormData):
   const to = String(fd.get("to") ?? "").trim() || me.email || "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return fail("Type an email address to send the test to.");
   if (!emailConfigured()) return fail("Email isn't set up: SMTP_HOST, SMTP_USER and SMTP_PASSWORD must all be set in Vercel, then redeploy.");
+  let reply = "";
   try {
-    await sendEmail({
+    const info = await sendEmail({
       to,
       subject: "City Reach test email",
       text: `This is a test from City Reach (${await appUrl()}).\n\nIf you can read this, sign-up confirmations, password resets and invites will be delivered.\n\nSent through ${process.env.SMTP_HOST} as ${process.env.SMTP_USER}.`,
     });
+    reply = String(info.response ?? "").slice(0, 200);
+    if (info.rejected?.length) return fail(`The mail server refused the address ${to}. Its reply: ${reply}`);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[test-email]", msg);
     return fail(`The mail server refused it: ${msg.slice(0, 300)}`);
   }
   await logActivity(ACTIONS.MEMBER_ADMIN, "email", null, `Sent a test email to ${to}`);
-  return ok(`Test email sent to ${to}. Check the inbox, and the spam folder too.`);
+  return ok(`The mail server accepted the test email for ${to}. Server reply: ${reply || "(none)"} — check the inbox and spam folder. If it doesn't arrive, search for the id in that reply in cPanel → Track Delivery.`);
 }
