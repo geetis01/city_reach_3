@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { rawPrisma as prisma } from "@/lib/db";
-import { consumeEmailToken } from "@/lib/email";
+import { consumeEmailToken, sendWelcomeEmail } from "@/lib/email";
 import { createSession, isAdminEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,11 @@ export async function GET(req: NextRequest) {
     where: { id: userId },
     data: { emailVerifiedAt: user.emailVerifiedAt ?? new Date(), isAdmin: user.isAdmin || isAdminEmail(user.email) },
   });
+  // Welcome email on the first confirmation only. A sending problem never blocks sign-in.
+  if (!user.emailVerifiedAt && user.email) {
+    await sendWelcomeEmail({ email: user.email, username: user.username, name: user.name, level: user.level })
+      .catch((e) => console.error("[welcome-email]", e instanceof Error ? e.message : e));
+  }
   await createSession(userId);
   return to("/welcome");
 }

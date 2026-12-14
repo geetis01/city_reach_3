@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { rawPrisma as prisma } from "@/lib/db";
 import { hashPassword, validatePasswordStrength } from "@/lib/auth";
-import { consumeEmailToken } from "@/lib/email";
+import { consumeEmailToken, sendWelcomeEmail } from "@/lib/email";
 import type { ActionResult } from "@/lib/action";
 
 export async function resetAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -22,5 +22,10 @@ export async function resetAction(_: ActionResult | null, fd: FormData): Promise
     data: { passwordHash: await hashPassword(password), emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
   });
   await prisma.session.deleteMany({ where: { userId } });
+  // An invited member setting their first password: this is their first confirmed sign-in, so welcome them.
+  if (!user.emailVerifiedAt && user.email) {
+    await sendWelcomeEmail({ email: user.email, username: user.username, name: user.name, level: user.level })
+      .catch((e) => console.error("[welcome-email]", e instanceof Error ? e.message : e));
+  }
   redirect("/login?note=reset");
 }
