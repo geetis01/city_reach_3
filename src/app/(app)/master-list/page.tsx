@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { countyLabel } from "@/lib/format";
 import { requireOwner } from "@/lib/auth";
 import { listMaster } from "@/lib/master";
 import { getRefData } from "@/lib/refdata";
@@ -52,7 +53,7 @@ export default async function MasterListPage({ searchParams }: { searchParams: P
         {data.rows.length ? (
           <MasterTable rows={data.rows.map((r) => ({
             id: r.id, name: r.name, type: r.type, memberCount: r.memberCount,
-            place: [r.city?.name, r.county?.name ? `${r.county.name} County` : null, r.state.abbreviation ?? r.state.name].filter(Boolean).join(", "),
+            place: [r.city?.name, r.county?.name ? countyLabel(r.county.name) : null, r.state.abbreviation ?? r.state.name].filter(Boolean).join(", "),
             category: r.category?.name ?? null,
             url: r.url ?? null, joinApproval: r.joinApproval ?? null, postApproval: r.postApproval ?? null,
             groupRules: r.groupRules ?? null, minDaysBetweenPosts: r.minDaysBetweenPosts ?? null,

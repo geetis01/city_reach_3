@@ -249,9 +249,11 @@ export async function commitImport(rows: MappedRow[], opts: { updateExisting: bo
     };
     const city = async (stateId: string, name: string | null, countyId: string | null) => {
       if (!name) return null;
-      const k = `${stateId}|${name.toLowerCase()}`;
+      const k = `${stateId}|${countyId ?? ""}|${name.toLowerCase()}`;
       if (cityCache.has(k)) return cityCache.get(k)!;
-      let c = await tx.city.findFirst({ where: { stateId, name: { equals: name, mode: "insensitive" } } });
+      // Same name can exist in two counties of one state: prefer the row's county when it is known.
+      let c = countyId ? await tx.city.findFirst({ where: { stateId, countyId, name: { equals: name, mode: "insensitive" } } }) : null;
+      c ??= await tx.city.findFirst({ where: { stateId, name: { equals: name, mode: "insensitive" } }, orderBy: { placeType: "asc" } });
       if (!c) { c = await tx.city.create({ data: { stateId, name, countyId } }); stats.citiesCreated++; }
       else if (!c.countyId && countyId) c = await tx.city.update({ where: { id: c.id }, data: { countyId } });
       const v = { id: c.id, countyId: c.countyId };

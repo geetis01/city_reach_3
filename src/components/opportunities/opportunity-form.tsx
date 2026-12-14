@@ -12,6 +12,7 @@ import type { ActionResult } from "@/lib/action";
 import type { OppFormValues } from "./form-values";
 import { checkUrlAction } from "@/app/(app)/master-list/actions";
 import { createCityAction } from "@/app/(app)/cities/actions";
+import { useStateCities } from "@/components/use-state-cities";
 
 type Props = {
   initial: OppFormValues;
@@ -53,7 +54,7 @@ export function OpportunityForm({ initial, action, states, cities: initialCities
     return () => clearTimeout(t);
   }, [url, initial.id]);
 
-  const stateCities = cities.filter((c) => c.stateId === stateId);
+  const stateCities = useStateCities(stateId, cities);
   const stateCounties = counties.filter((c) => c.stateId === stateId);
 
   return (

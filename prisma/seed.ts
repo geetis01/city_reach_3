@@ -39,10 +39,9 @@ async function main() {
   const crawford = await prisma.county.upsert({
     where: { stateId_name: { stateId: mi.id, name: "Crawford" } }, update: {}, create: { stateId: mi.id, name: "Crawford" },
   });
-  const grayling = await prisma.city.upsert({
-    where: { stateId_name: { stateId: mi.id, name: "Grayling" } }, update: {},
-    create: { stateId: mi.id, name: "Grayling", countyId: crawford.id },
-  });
+  if (!(await prisma.city.findFirst({ where: { stateId: mi.id, name: "Grayling" } }))) {
+    await prisma.city.create({ data: { stateId: mi.id, name: "Grayling", countyId: crawford.id } });
+  }
 
   for (const name of CATEGORIES) await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
 

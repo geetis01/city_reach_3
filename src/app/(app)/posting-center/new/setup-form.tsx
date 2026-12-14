@@ -1,4 +1,5 @@
 "use client";
+import { useStateCities } from "@/components/use-state-cities";
 import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -13,7 +14,7 @@ export function QueueSetupForm({ posts, ads, campaigns, states, cities, initial 
   initial: { source: string; campaignId: string; campaignOnly: boolean; downDirty: boolean; favorites: boolean; eligibleToday: boolean };
 }) {
   const [stateIds, setStateIds] = useState<string[]>([]);
-  const cityOpts = stateIds.length ? cities.filter((c) => stateIds.includes(c.stateId)) : cities;
+  const cityOpts = useStateCities(stateIds, cities);
   const chk = (name: string, label: string, def = false, hint?: string) => (
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" name={name} defaultChecked={def} className="mt-0.5 accent-[var(--accent)]" /><span>{label}{hint ? <span className="block text-xs text-muted">{hint}</span> : null}</span></label>
   );

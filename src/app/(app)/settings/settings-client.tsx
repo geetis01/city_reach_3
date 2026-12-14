@@ -1,4 +1,5 @@
 "use client";
+import { useStateCities } from "@/components/use-state-cities";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,12 +30,13 @@ export function DefaultsFields({ countries, states, cities, initial }: {
 }) {
   const [country, setCountry] = useState(initial.country);
   const [state, setState] = useState(initial.state);
+  const stateCities = useStateCities(state, cities);
   const [city, setCity] = useState(initial.city);
   return (
     <>
       <Field label="Default country"><Combobox name="defaultCountryId" options={countries} value={country} onChange={(v) => { setCountry(v); setState(""); setCity(""); }} /></Field>
       <Field label="Default state"><Combobox name="defaultStateId" options={states.filter((s) => !country || s.countryId === country)} value={state} onChange={(v) => { setState(v); setCity(""); }} /></Field>
-      <Field label="Default city"><Combobox name="defaultCityId" options={cities.filter((c) => c.stateId === state)} value={city} onChange={setCity} /></Field>
+      <Field label="Default city"><Combobox name="defaultCityId" options={stateCities} value={city} onChange={setCity} /></Field>
     </>
   );
 }

@@ -24,3 +24,8 @@ export function fmtBytes(n: number) {
 export function toDateInput(d: Date | null | undefined) {
   return d ? new Date(d).toISOString().slice(0, 10) : "";
 }
+
+/** "Crawford" → "Crawford County"; names that already carry their type (Parish, Borough, city…) are kept as is. */
+export function countyLabel(name: string) {
+  return /(County|Parish|Borough|Census Area|Municipality|city|City)$/.test(name) ? name : `${name} County`;
+}

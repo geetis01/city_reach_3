@@ -21,9 +21,12 @@ export async function createCityAction(stateId: string, cityName: string, county
   if (!n.success) return fail("City name is required");
   const state = await prisma.state.findUnique({ where: { id: stateId } });
   if (!state) return fail("Choose a state first");
-  const existing = await prisma.city.findUnique({ where: { stateId_name: { stateId, name: n.data } } });
-  if (existing) return ok("City already exists", { id: existing.id });
   const county = await countyFor(stateId, countyName);
+  const existing = await prisma.city.findFirst({
+    where: { stateId, name: { equals: n.data, mode: "insensitive" }, ...(county ? { countyId: county.id } : {}) },
+    orderBy: { placeType: "asc" },
+  });
+  if (existing) return ok("City already exists", { id: existing.id });
   const city = await prisma.city.create({ data: { stateId, name: n.data, countyId: county?.id } });
   await logActivity(ACTIONS.GEO_CHANGED, "city", city.id, `Added city ${city.name}, ${state.abbreviation ?? state.name}`);
   revalidatePath("/", "layout");

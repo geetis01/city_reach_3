@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { countyLabel } from "@/lib/format";
 import { ExternalLink, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getRefData } from "@/lib/refdata";
@@ -36,7 +37,8 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
   const searched = "go" in sp;
 
   const state = ref.states.find((x) => x.id === stateId);
-  const city = ref.cities.find((x) => x.id === cityId && x.stateId === stateId);
+  const stateCities = stateId ? await prisma.city.findMany({ where: { stateId }, orderBy: { name: "asc" }, select: { id: true, name: true, stateId: true, county: { select: { name: true } } } }) : [];
+  const city = stateCities.find((x) => x.id === cityId);
   const place = [city?.name ?? (county ? `${county} County` : ""), state?.abbreviation ?? state?.name ?? ""].filter(Boolean).join(" ");
 
   const searches: { label: string; query: string; category?: string }[] = [];
@@ -62,7 +64,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
             <Field label="State"><Select name="state" defaultValue={stateId}>{ref.states.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
             <Field label="City" hint="Cities for the chosen state. Leave empty to search by county or statewide.">
               <Select name="city" defaultValue={cityId}><option value="">— Any —</option>
-                {ref.cities.filter((c) => c.stateId === stateId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+                {stateCities.map((c) => <option key={c.id} value={c.id}>{c.name}{c.county ? ` (${countyLabel(c.county.name)})` : ""}</option>)}</Select>
             </Field>
             <Field label="County (optional)"><Input name="county" defaultValue={county} placeholder="e.g. Crawford" /></Field>
             <Field label="Business category (optional)"><Input name="business" defaultValue={business} placeholder="e.g. landscaping, restaurant" /></Field>

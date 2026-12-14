@@ -7,6 +7,7 @@ import { Combobox, type Option } from "@/components/ui/combobox";
 import { Input, Select, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { APPROVAL, MEMBERSHIP, TRI_FIELDS } from "@/lib/labels";
+import { useStateCities, type CityOption } from "@/components/use-state-cities";
 import { savePresetAction, deletePresetAction } from "@/app/(app)/master-list/actions";
 
 export type FilterOptions = {
@@ -31,7 +32,7 @@ export function FilterBar({ options, hide = [], presets, scope, showPromo }: {
   const [presetName, setPresetName] = useState("");
   const [showSave, setShowSave] = useState(false);
   const [more, setMore] = useState(Boolean(sp.get("campaign") || sp.get("brand") || sp.get("region") || sp.get("promo") || sp.get("status")));
-  const cityOpts = state ? options.cities.filter((c) => c.stateId === state) : options.cities;
+  const cityOpts = useStateCities(state, options.cities as CityOption[]);
   const promo = new Set((sp.get("promo") ?? "").split(",").filter(Boolean));
   const show = (k: string) => !hide.includes(k);
 
