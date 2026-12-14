@@ -27,6 +27,7 @@
     "dotenv": "^18.0.10",
     "geist": "^1.10.0",
     "lucide-react": "^1.91.0",
+    "marked": "^15.0.12",
     "next": "^15.5.29",
     "nodemailer": "^10.6.7",
     "papaparse": "^5.7.1",

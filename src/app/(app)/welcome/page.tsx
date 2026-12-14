@@ -18,6 +18,7 @@ export default async function WelcomePage() {
     { title: "Find more groups yourself", body: "Discovery builds Facebook searches for any town, county or topic. Save what you find.", href: "/discovery" },
     { title: "Write a post once", body: "Use {{city}} and other variables so one post fits every town.", href: "/post-builder/new" },
     { title: "Run a posting session", body: "The Posting Center opens each group, copies your post, and tracks what you posted and when you can post again.", href: "/posting-center/new" },
+    { title: "Read the Training Guide", body: "Step-by-step help for every screen, from the Master List to niche marketing. Find it any time in the menu.", href: "/training" },
   ];
   return (
     <>

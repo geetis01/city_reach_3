@@ -64,3 +64,19 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* In-app Training Guide */
+.guide { font-size: 0.9rem; line-height: 1.6; }
+.guide h2 { font-size: 1.15rem; font-weight: 600; margin: 1.75rem 0 0.5rem; scroll-margin-top: 1rem; }
+.guide h2:first-child { margin-top: 0; }
+.guide h3 { font-size: 1rem; font-weight: 600; margin: 1.25rem 0 0.4rem; }
+.guide p { margin: 0.5rem 0; }
+.guide ul, .guide ol { margin: 0.5rem 0; padding-left: 1.4rem; }
+.guide ul { list-style: disc; }
+.guide ol { list-style: decimal; }
+.guide li { margin: 0.2rem 0; }
+.guide code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8em; background: var(--surface-2); padding: 0.1em 0.3em; border-radius: 4px; }
+.guide table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.85rem; display: block; overflow-x: auto; }
+.guide th, .guide td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.guide th { background: var(--surface-2); font-weight: 600; }
+.guide a { color: var(--accent); text-decoration: underline; }

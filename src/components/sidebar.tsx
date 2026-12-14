@@ -4,13 +4,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Database, Map, Building2, Users, Flag, Zap, Star, PenSquare, Send, Megaphone, Tag,
-  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock, Sparkles,
+  History, ScrollText, ArrowLeftRight, HardDrive, Settings, ChevronsLeft, ChevronsRight, Compass, Palette, Menu, X, ListChecks, ShieldCheck, Lock, Sparkles, BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
 export const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/training", label: "Training Guide", icon: BookOpen },
   { href: "/master-list", label: "Master List", icon: Database, pro: true },
   { href: "/my-list", label: "My Groups & Pages", icon: ListChecks },
   { href: "/states", label: "States", icon: Map },
