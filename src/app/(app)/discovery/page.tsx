@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlaceFields } from "./place-fields";
 import { countyLabel } from "@/lib/format";
 import { ExternalLink, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -32,6 +33,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
   const stateId = one("state") || s.defaultStateId || "";
   const cityId = one("city");
   const county = one("county").trim();
+  const town = one("town").trim().replace(/\s+/g, " ").slice(0, 80);
   const business = one("business").trim().slice(0, 100);
   const nicheId = one("niche");
   const niche = ref.niches.find((n) => n.id === nicheId);
@@ -39,11 +41,10 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
   const searched = "go" in sp;
 
   const state = ref.states.find((x) => x.id === stateId);
-  const stateCities = stateId ? await prisma.city.findMany({ where: { stateId }, orderBy: { name: "asc" }, select: { id: true, name: true, stateId: true, county: { select: { name: true } } } }) : [];
-  const city = stateCities.find((x) => x.id === cityId);
+  const city = cityId ? await prisma.city.findFirst({ where: { id: cityId, stateId }, select: { id: true, name: true } }) : null;
   const nationwide = Boolean(state?.name.startsWith("Nationwide"));
   // Nationwide / online: search by niche or topic only, with no place name.
-  const place = nationwide ? "" : [city?.name ?? (county ? `${county} County` : ""), state?.abbreviation ?? state?.name ?? ""].filter(Boolean).join(" ");
+  const place = nationwide ? "" : [city?.name ?? (town || (county ? `${county} County` : "")), state?.abbreviation ?? state?.name ?? ""].filter(Boolean).join(" ");
 
   const searches: { label: string; query: string; category?: string; niche?: string }[] = [];
   const canSearch = searched && Boolean(place || niche || business || topics.size);
@@ -67,11 +68,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
           <CardHeader title="Search setup" />
           <form className="space-y-3 p-4" action="/discovery">
             <input type="hidden" name="go" value="1" />
-            <Field label="State"><Select name="state" defaultValue={stateId}>{ref.states.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
-            <Field label="City" hint="Cities for the chosen state. Leave empty to search by county or statewide.">
-              <Select name="city" defaultValue={cityId}><option value="">— Any —</option>
-                {stateCities.map((c) => <option key={c.id} value={c.id}>{c.name}{c.county ? ` (${countyLabel(c.county.name)})` : ""}</option>)}</Select>
-            </Field>
+            <PlaceFields states={ref.states.map((x) => ({ id: x.id, name: x.name }))} stateId={stateId} cityId={city?.id ?? ""} town={town} />
             <Field label="County (optional)"><Input name="county" defaultValue={county} placeholder="e.g. Crawford" /></Field>
             <Field label="Niche (optional)" hint="Search for an interest or audience. With the state Nationwide / online, searches use the niche alone.">
               <Select name="niche" defaultValue={nicheId}><option value="">— None —</option>{ref.niches.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</Select>
